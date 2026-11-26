@@ -33,13 +33,29 @@ else
   echo "[3/4] Файл .env уже существует — оставляем без изменений."
 fi
 
-# 4. Проверка окружения
-echo "[4/4] Запуск диагностики..."
+# 4. Глобальный запуск из любой папки (симлинки в $PREFIX/bin или ~/.local/bin)
+BIN_DIR=""
+if [ -n "${PREFIX:-}" ] && [ -d "${PREFIX}/bin" ]; then
+  BIN_DIR="${PREFIX}/bin"
+elif [ -d "${HOME}/.local/bin" ]; then
+  BIN_DIR="${HOME}/.local/bin"
+fi
+
+if [ -n "${BIN_DIR}" ]; then
+  ln -sf "$(pwd)/.venv/bin/termux-agent" "${BIN_DIR}/termux-agent"
+  ln -sf "$(pwd)/.venv/bin/termux-agent-bot" "${BIN_DIR}/termux-agent-bot"
+  echo "[4/5] Добавлены глобальные команды: ${BIN_DIR}/termux-agent и ${BIN_DIR}/termux-agent-bot"
+else
+  echo "[4/5] Пропущено создание симлинков (используйте source .venv/bin/activate)"
+fi
+
+# 5. Проверка окружения
+echo "[5/5] Запуск диагностики..."
 python main.py doctor
 
 echo ""
 echo "Установка завершена!"
-echo "Активируйте окружение:  source .venv/bin/activate"
-echo "Мастер настройки:       python main.py init"
-echo "Запуск CLI-чата:        python main.py cli"
-echo "Запуск Telegram-бота:   python main.py bot"
+echo "Теперь можно запускать из любой папки:"
+echo "  termux-agent init    # первоначальная настройка"
+echo "  termux-agent         # интерактивный чат"
+echo "  termux-agent bot     # Telegram-бот"

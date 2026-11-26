@@ -84,7 +84,15 @@ chmod +x install.sh
 ./install.sh
 ```
 
-Скрипт `install.sh` установит зависимости Termux, создаст виртуальное окружение `.venv`, поставит пакеты из `requirements.txt`, подготовит `.env` и запустит проверку `python main.py doctor`.
+Скрипт `install.sh` установит зависимости Termux, создаст виртуальное окружение `.venv`, поставит пакеты из `requirements.txt`, подготовит `.env`, создаст симлинки `termux-agent` и `termux-agent-bot` в `$PREFIX/bin` (для запуска из любой папки) и запустит проверку `python main.py doctor`.
+
+После установки можно сразу запускать из любой директории:
+
+```bash
+termux-agent init    # первоначальная настройка
+termux-agent         # интерактивный чат
+termux-agent bot     # Telegram-бот
+```
 
 ### Ручная установка (Termux / Linux / Windows)
 
