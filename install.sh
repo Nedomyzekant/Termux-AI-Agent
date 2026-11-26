@@ -3,17 +3,22 @@ set -euo pipefail
 
 echo "=== Установка Termux AI Agent ==="
 
-# 1. Установка системных пакетов в Termux (если запущено в Termux)
+# 1. Установка недостающих системных пакетов в Termux (без лишнего pkg update)
 if [ -n "${PREFIX:-}" ] && [[ "${PREFIX}" == /data/data/com.termux* ]]; then
-  echo "[1/4] Обновление пакетов Termux..."
-  pkg update -y
-  pkg install -y python git curl
-  if ! command -v termux-battery-status >/dev/null 2>&1; then
-    echo "Устанавливаем termux-api (для камеры, GPS, уведомлений и буфера обмена)..."
-    pkg install -y termux-api || true
+  MISSING_PKGS=""
+  command -v python3 >/dev/null 2>&1 || MISSING_PKGS="$MISSING_PKGS python"
+  command -v git >/dev/null 2>&1 || MISSING_PKGS="$MISSING_PKGS git"
+  command -v curl >/dev/null 2>&1 || MISSING_PKGS="$MISSING_PKGS curl"
+  command -v termux-battery-status >/dev/null 2>&1 || MISSING_PKGS="$MISSING_PKGS termux-api"
+
+  if [ -n "${MISSING_PKGS}" ]; then
+    echo "[1/5] Установка недостающих пакетов Termux:${MISSING_PKGS}..."
+    pkg install -y${MISSING_PKGS} || true
+  else
+    echo "[1/5] Все системные пакеты Termux уже установлены — пропускаем pkg."
   fi
 else
-  echo "[1/4] Запуск вне Termux — пропускаем pkg install."
+  echo "[1/5] Запуск вне Termux — пропускаем pkg install."
 fi
 
 # 2. Виртуальное окружение и Python-зависимости
