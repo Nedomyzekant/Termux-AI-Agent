@@ -350,6 +350,7 @@ class TermuxTelegramBot:
                 "/prompt add <имя> <текст> — добавить свой промт\n"
                 "/prompt del <имя> — удалить свой промт\n"
                 "/shell <команда> — выполнить команду в терминале\n"
+                "/rish <команда> — выполнить команду через Shizuku (rish -c)\n"
                 "/sendfile <путь> — прислать файл с устройства в чат\n"
                 "/clear — очистить историю диалога\n"
                 "/id — узнать свой Telegram User ID",
@@ -437,6 +438,21 @@ class TermuxTelegramBot:
                 confirm_callback=lambda a, d: self._request_inline_confirmation(chat_id, a, d),
             )
             output = await agent.registry.execute("run_shell", {"command": shell_cmd}, ctx)
+            await self.api.send_message(chat_id, output)
+            return True
+
+        if cmd == "/rish":
+            rish_cmd = text[len(parts[0]) :].strip()
+            if not rish_cmd:
+                await self.api.send_message(chat_id, "Использование: `/rish <команда>`")
+                return True
+            ctx = ToolContext(
+                config=self.config,
+                security=agent.security,
+                workspace=agent.workspace,
+                confirm_callback=lambda a, d: self._request_inline_confirmation(chat_id, a, d),
+            )
+            output = await agent.registry.execute("rish_exec", {"command": rish_cmd}, ctx)
             await self.api.send_message(chat_id, output)
             return True
 

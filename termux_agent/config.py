@@ -72,6 +72,14 @@ class SecuritySettings:
     allowed_paths: list[str] = field(default_factory=list)
 
 
+@dataclass
+class ShizukuSettings:
+    enabled: bool = True
+    rish_path: str = ""
+    application_id: str = "com.termux"
+    timeout: int = 30
+
+
 def _default_providers() -> dict[str, ProviderSettings]:
     return {
         "openrouter": ProviderSettings(
@@ -121,6 +129,7 @@ class AgentConfig:
     providers: dict[str, ProviderSettings] = field(default_factory=_default_providers)
     telegram: TelegramSettings = field(default_factory=TelegramSettings)
     security: SecuritySettings = field(default_factory=SecuritySettings)
+    shizuku: ShizukuSettings = field(default_factory=ShizukuSettings)
     favorite_models: list[str] = field(default_factory=lambda: list(DEFAULT_FAVORITE_MODELS))
 
     @property
@@ -175,6 +184,12 @@ class AgentConfig:
                 "allow_commands": self.security.allow_commands,
                 "deny_patterns": self.security.deny_patterns,
                 "allowed_paths": self.security.allowed_paths,
+            },
+            "shizuku": {
+                "enabled": self.shizuku.enabled,
+                "rish_path": self.shizuku.rish_path,
+                "application_id": self.shizuku.application_id,
+                "timeout": self.shizuku.timeout,
             },
             "favorite_models": self.favorite_models,
         }
@@ -286,6 +301,17 @@ def _merge_dict_into_config(cfg: AgentConfig, data: dict[str, Any]) -> None:
         if isinstance(sec.get("allowed_paths"), list):
             cfg.security.allowed_paths = [str(x) for x in sec["allowed_paths"]]
 
+    if isinstance(data.get("shizuku"), dict):
+        shz = data["shizuku"]
+        if "enabled" in shz:
+            cfg.shizuku.enabled = bool(shz["enabled"])
+        if "rish_path" in shz:
+            cfg.shizuku.rish_path = str(shz["rish_path"] or "")
+        if "application_id" in shz and shz["application_id"]:
+            cfg.shizuku.application_id = str(shz["application_id"])
+        if "timeout" in shz:
+            cfg.shizuku.timeout = int(shz["timeout"])
+
 
 def _apply_env_overrides(cfg: AgentConfig, env: dict[str, str]) -> None:
     def get(key: str) -> str:
@@ -335,6 +361,13 @@ def _apply_env_overrides(cfg: AgentConfig, env: dict[str, str]) -> None:
         cfg.telegram.whisper_base_url = get("WHISPER_BASE_URL")
     if get("WHISPER_MODEL"):
         cfg.telegram.whisper_model = get("WHISPER_MODEL")
+
+    if get("SHIZUKU_ENABLED"):
+        cfg.shizuku.enabled = get("SHIZUKU_ENABLED").lower() not in ("0", "false", "no", "off")
+    if get("SHIZUKU_RISH_PATH"):
+        cfg.shizuku.rish_path = get("SHIZUKU_RISH_PATH")
+    if get("RISH_APPLICATION_ID"):
+        cfg.shizuku.application_id = get("RISH_APPLICATION_ID")
 
 
 def load_config(

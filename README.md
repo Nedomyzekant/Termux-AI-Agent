@@ -1,100 +1,78 @@
-# 🤖 Termux AI Agent - Полный AI-ассистент для Termux
+# Termux AI Agent
 
-> **Аналог OpenClaw для Termux** с поддержкой OpenRouter, OpenAI-совместимых API, Anthropic, Gemini, кастомных промтов, инструментов для файлов/shell/Termux:API и Telegram-бота.
+Автономный AI-агент для **Termux (Android)** с поддержкой инструментов (tool calling), мультипровайдерного LLM-слоя, **Termux:API**, **Shizuku (`rish`)**, интерактивного CLI и Telegram-бота.
 
-[![Python](https://img.shields.io/badge/Python-3.10+-blue.svg)](https://python.org)
-[![Termux](https://img.shields.io/badge/Termux-Android-green.svg)](https://termux.com)
-[![OpenRouter](https://img.shields.io/badge/OpenRouter-200%2B%20Models-orange.svg)](https://openrouter.ai)
-[![Telegram](https://img.shields.io/badge/Telegram-Bot-blue.svg)](https://core.telegram.org/bots)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-
----
-
-## 📋 Оглавление
-
-- [Возможности](#-возможности)
-- [Требования](#-требования)
-- [Установка](#-установка)
-- [Конфигурация](#-конфигурация)
-- [Поддерживаемые AI модели](#-поддерживаемые-ai-модели)
-- [Кастомные промты](#-кастомные-промты)
-- [Telegram бот](#-telegram-бот)
-- [API и инструменты](#-api-и-инструменты)
-- [Примеры использования](#-примеры-использования)
-- [Безопасность](#-безопасность)
-- [Устранение проблем](#-устранение-проблем)
-- [Лицензия](#-лицензия)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square)](https://python.org)
+[![Termux](https://img.shields.io/badge/Termux-Android-111111?style=flat-square)](https://termux.dev)
+[![OpenRouter](https://img.shields.io/badge/OpenRouter-200%2B%20Models-6366F1?style=flat-square)](https://openrouter.ai)
+[![Shizuku](https://img.shields.io/badge/Shizuku-rish%20supported-2563EB?style=flat-square)](https://shizuku.rikka.app)
+[![License: MIT](https://img.shields.io/badge/License-MIT-22C55E?style=flat-square)](LICENSE)
 
 ---
 
-## 🚀 Возможности
+## Содержание
 
-### 🔥 **AI интеграция**
-- ✅ **OpenRouter** — 200+ моделей через единый API
-- ✅ **OpenAI** — GPT-4o / GPT-4o-mini / o-серия
-- ✅ **Anthropic Claude** — нативный Messages API с tool calling
-- ✅ **Google Gemini** — нативный `generateContent` API с function calling
-- ✅ **Локальные модели** — Ollama, `llama.cpp` и любой OpenAI-совместимый `base_url`
-- ✅ **Минимум зависимостей** — только pure-Python `httpx`, быстрая установка на Termux без компиляции Rust/C
-
-### 📝 **Кастомные промты и сессии**
-- ✅ **Встроенные роли** — `assistant`, `coder`, `sysadmin`, `analyst`, `termux`
-- ✅ **Пользовательские промты** — создание, сохранение и удаление прямо из CLI или Telegram
-- ✅ **Постоянная история** — сохранение и переключение сессий (`~/.termux-ai-agent/sessions/`)
-- ✅ **Переключение моделей и провайдеров** — на лету без перезапуска
-
-### 📁 **Файловая система**
-- ✅ **Чтение / запись / точечное редактирование** — любые доступные файлы в Termux и `/sdcard`
-- ✅ **Поиск файлов** — по имени (`glob`) и содержимому (regex)
-- ✅ **Управление** — копирование, перемещение, удаление (с подтверждением)
-- ✅ **Архивация** — создание и распаковка `.zip` и `.tar.gz`
-- ✅ **Метаданные** — размер, дата изменения, хэши MD5 и SHA256
-
-### ⚡ **Системные команды и мониторинг**
-- ✅ **Shell команды** — выполнение в терминале с таймаутом и обрезкой вывода
-- ✅ **Безопасность** — режимы `safe`, `confirm` и `unrestricted`, белый список команд и чёрный список опасных паттернов
-- ✅ **Мониторинг** — CPU, RAM, диск, uptime, список процессов
-
-### 📱 **Termux API**
-- ✅ **Батарея** — заряд, температура, статус (`termux-battery-status`)
-- ✅ **Буфер обмена** — чтение и запись (`termux-clipboard-get/set`)
-- ✅ **Уведомления, toast и вибрация**
-- ✅ **Камера** — фото с основной или фронтальной камеры
-- ✅ **GPS** — координаты и статус местоположения
-- ✅ **SMS и контакты** — чтение SMS/контактов, отправка SMS с подтверждением
-- ✅ **Wi-Fi, сенсоры, озвучка текста (TTS)**
-
-### 🌐 **Интернет и сеть**
-- ✅ **HTTP / REST запросы** — GET, POST, PUT, PATCH, DELETE
-- ✅ **Парсинг веб-страниц** — очистка HTML в читаемый текст
-- ✅ **Скачивание файлов** — с лимитом безопасности
-
-### 🤖 **Telegram бот**
-- ✅ **Белый список пользователей** — доступ только по `TELEGRAM_ALLOWED_USERS`
-- ✅ **Инлайн-клавиатура** — статус, батарея, выбор модели, выбор роли, очистка чата
-- ✅ **Интерактивные подтверждения** — кнопки «Разрешить / Отклонить» для опасных команд
-- ✅ **Голосовые сообщения** — распознавание через Whisper API
-- ✅ **Файлы и фото** — приём файлов от пользователя и отправка файлов с устройства (`/sendfile`)
-- ✅ **Прямой shell** — команда `/shell` через политику безопасности
+- [Архитектура](#архитектура)
+- [Возможности](#возможности)
+- [Требования](#требования)
+- [Установка](#установка)
+- [Конфигурация](#конфигурация)
+- [Поддерживаемые провайдеры](#поддерживаемые-провайдеры)
+- [Поддержка Shizuku (`rish`)](#поддержка-shizuku-rish)
+- [Инструменты агента](#инструменты-агента)
+- [Кастомные промты и роли](#кастомные-промты-и-роли)
+- [Telegram-бот](#telegram-бот)
+- [Безопасность](#безопасность)
+- [Примеры использования](#примеры-использования)
+- [Диагностика и решение проблем](#диагностика-и-решение-проблем)
+- [Лицензия](#лицензия)
 
 ---
 
-## 📱 Требования
+## Архитектура
 
-### Минимальные
-- **Android 7.0+** (или Linux / macOS / Windows для локального запуска и разработки)
-- **Termux** из [F-Droid](https://f-droid.org/packages/com.termux/) (НЕ из Play Market!)
-- **Python 3.10+**
-- **1 GB RAM** (рекомендуется 2+ GB)
+```mermaid
+flowchart LR
+    CLI["CLI / REPL"] --> Core["TermuxAgent (Tool-Calling Loop)"]
+    TG["Telegram Bot"] --> Core
+    Core --> Providers["LLM Providers\n(OpenRouter / OpenAI / Ollama / Anthropic / Gemini)"]
+    Core --> Sessions["Session Store\n(JSON)"]
+    Core --> Prompts["Prompt Manager\n(Roles & Custom Prompts)"]
+    Core --> Security["Security Policy\n(safe / confirm / unrestricted)"]
+    Security --> Tools["Tool Registry\n(FS / Shell / Network / Termux:API / Shizuku rish)"]
+```
 
-### Опционально
-- **Termux:API** (приложение из F-Droid + `pkg install termux-api`) — для доступа к камере, GPS, SMS, батарее и буферу обмена
-- **OpenRouter API ключ** (или ключ OpenAI / Anthropic / Gemini, либо локальный Ollama)
-- **Токен Telegram-бота** от `@BotFather`
+Единственная обязательная внешняя зависимость — pure-Python библиотека `httpx`. Благодаря отсутствию расширений на Rust/C установка в Termux занимает несколько секунд и не требует компилятора.
 
 ---
 
-## 📦 Установка
+## Возможности
+
+- **AI-провайдеры:** OpenRouter (200+ моделей), OpenAI, локальные Ollama / `llama.cpp`, любой OpenAI-совместимый endpoint, а также нативные клиенты Anthropic Messages API и Google Gemini API.
+- **Агентный цикл:** автоматический вызов инструментов в несколько шагов, сохранение и переключение сессий, смена модели, провайдера и роли без перезапуска.
+- **Файловая система:** чтение, запись, точечное редактирование, поиск по `glob` и регулярным выражениям, метаданные + MD5/SHA256, копирование/перемещение/удаление, работа с `.zip` и `.tar.gz`.
+- **Терминал и мониторинг:** выполнение shell-команд с таймаутом и политикой безопасности, проверка CPU/RAM/диска/uptime и списка процессов.
+- **Termux:API:** батарея, буфер обмена, системные уведомления, toast, вибрация, GPS, камера, SMS, контакты, Wi-Fi, TTS и сенсоры.
+- **Shizuku (`rish`):** выполнение ADB-уровня команд без root — управление пакетами (`pm`, `am`), чтение и изменение системных настроек (`settings`), эмуляция ввода (`input`), снятие скриншотов (`screencap`) и произвольные команды `rish -c`.
+- **Telegram-бот:** удалённое управление устройством, строгий белый список `user_id`, инлайн-меню, интерактивное подтверждение опасных команд кнопками, приём и отправка файлов, распознавание голосовых через Whisper API.
+
+---
+
+## Требования
+
+**Обязательные:**
+- Android 7.0+ и **Termux** из [F-Droid](https://f-droid.org/packages/com.termux/) (сборка из Google Play устарела) — либо Linux / macOS / Windows
+- Python 3.10+
+
+**Опциональные:**
+- **Termux:API** (приложение из F-Droid + `pkg install termux-api`) — для доступа к аппаратным функциям Android
+- **Shizuku** — для привилегированных команд через `rish` без root
+- API-ключ выбранного провайдера (OpenRouter / OpenAI / Anthropic / Gemini) или локальный Ollama
+- Токен Telegram-бота от `@BotFather`
+
+---
+
+## Установка
 
 ### Быстрая установка в Termux
 
@@ -106,7 +84,7 @@ chmod +x install.sh
 ./install.sh
 ```
 
-Скрипт `install.sh` установит пакеты, создаст виртуальное окружение `.venv`, поставит зависимости (`httpx`), скопирует `.env.example` → `.env` и запустит диагностику `doctor`.
+Скрипт `install.sh` установит зависимости Termux, создаст виртуальное окружение `.venv`, поставит пакеты из `requirements.txt`, подготовит `.env` и запустит проверку `python main.py doctor`.
 
 ### Ручная установка (Termux / Linux / Windows)
 
@@ -119,7 +97,7 @@ pip install -r requirements.txt
 pip install -e .
 ```
 
-### Доступ к файлам Android (`/sdcard`)
+Чтобы дать агенту доступ к пользовательским файлам Android (`/sdcard`):
 
 ```bash
 termux-setup-storage
@@ -127,21 +105,21 @@ termux-setup-storage
 
 ---
 
-## ⚙️ Конфигурация
+## Конфигурация
 
-Поддерживаются два удобных способа настройки (переменные окружения и `.env` имеют приоритет над `config.json`):
+Настройки загружаются с приоритетом: **переменные окружения / `.env` > `config.json` > значения по умолчанию**.
 
-### 1. Интерактивный мастер (проще всего)
+### Интерактивный мастер
 
 ```bash
 python main.py init
 ```
 
-Мастер создаст `~/.termux-ai-agent/config.json` с правами `0600`.
+Конфигурация сохраняется в `~/.termux-ai-agent/config.json` с правами `0600`.
 
-### 2. Через `.env`
+### Настройка через `.env`
 
-Скопируйте `.env.example` в `.env` и заполните нужные ключи:
+Скопируйте `.env.example` в `.env` и укажите нужные параметры:
 
 ```env
 AI_PROVIDER=openrouter
@@ -152,31 +130,30 @@ TELEGRAM_BOT_TOKEN=123456:ABC-DEF...
 TELEGRAM_ALLOWED_USERS=123456789
 
 SECURITY_MODE=confirm
+
+# Shizuku (опционально)
+SHIZUKU_ENABLED=true
+SHIZUKU_RISH_PATH=
+RISH_APPLICATION_ID=com.termux
 ```
 
-Полный пример расширенной JSON-конфигурации находится в [`config.example.json`](config.example.json).
-
-### Проверка конфигурации
-
-```bash
-python main.py doctor
-```
+Полный шаблон JSON-конфигурации находится в [`config.example.json`](config.example.json).
 
 ---
 
-## 🧠 Поддерживаемые AI модели
+## Поддерживаемые провайдеры
 
-| Провайдер | `AI_PROVIDER` | Пример модели (`AI_MODEL`) | Примечание |
+| Провайдер | `AI_PROVIDER` | Пример `AI_MODEL` | API / Базовый URL |
 | --- | --- | --- | --- |
-| OpenRouter | `openrouter` | `openai/gpt-4o-mini`, `anthropic/claude-3.5-sonnet`, `meta-llama/llama-3.3-70b-instruct:free` | 200+ моделей по одному ключу |
-| OpenAI | `openai` | `gpt-4o-mini`, `gpt-4o` | Официальный API |
-| Anthropic | `anthropic` | `claude-3-5-sonnet-latest` | Нативный Messages API |
-| Google Gemini | `gemini` | `gemini-2.0-flash` | Нативный `generateContent` API |
-| Ollama | `ollama` | `llama3.2`, `qwen2.5-coder` | Локально (`http://127.0.0.1:11434/v1`) |
-| llama.cpp | `llamacpp` | `local-model` | Локальный `llama-server` (`http://127.0.0.1:8080/v1`) |
-| Custom | `custom` | любая | Любой OpenAI-совместимый endpoint (`CUSTOM_BASE_URL`) |
+| OpenRouter | `openrouter` | `openai/gpt-4o-mini`, `anthropic/claude-3.5-sonnet` | `https://openrouter.ai/api/v1` |
+| OpenAI | `openai` | `gpt-4o-mini`, `gpt-4o` | `https://api.openai.com/v1` |
+| Anthropic | `anthropic` | `claude-3-5-sonnet-latest` | `https://api.anthropic.com/v1` |
+| Google Gemini | `gemini` | `gemini-2.0-flash` | `https://generativelanguage.googleapis.com/v1beta` |
+| Ollama | `ollama` | `llama3.2`, `qwen2.5-coder` | `http://127.0.0.1:11434/v1` |
+| llama.cpp | `llamacpp` | `local-model` | `http://127.0.0.1:8080/v1` |
+| Custom | `custom` | любая модель | задаётся через `CUSTOM_BASE_URL` |
 
-Посмотреть список доступных моделей провайдера:
+Получить список доступных моделей активного провайдера:
 
 ```bash
 python main.py models
@@ -184,89 +161,131 @@ python main.py models
 
 ---
 
-## 📝 Кастомные промты
+## Поддержка Shizuku (`rish`)
 
-Встроенные роли:
-- `assistant` — универсальный помощник
-- `coder` — разработчик (код, отладка, тесты)
-- `sysadmin` — системный администратор Termux/Linux
-- `analyst` — работа с логами, таблицами и веб-данными
-- `termux` — автоматизация Android через Termux:API
+Агент умеет работать с **Shizuku** напрямую через `rish -c`, что открывает привилегии ADB-shell (`uid=2000`) без root-прав.
 
-Управление в CLI или Telegram:
+### Настройка `rish` в Termux
 
-```text
-/role coder
-/prompt add translator Ты профессиональный технический переводчик. Переводи тексты на русский.
-/role translator
-/prompt del translator
+1. Запустите службу **Shizuku** в приложении Shizuku (через беспроводную отладку или ADB).
+2. Откройте в Shizuku раздел **Use Shizuku in terminal apps** и нажмите **Export files** (`rish` и `rish_shizuku.dex`).
+3. Поместите оба файла в `$PREFIX/bin` (или `~/rish`) и выдайте права на запуск:
+
+```bash
+cp /sdcard/Download/rish /sdcard/Download/rish_shizuku.dex "$PREFIX/bin/"
+chmod +x "$PREFIX/bin/rish"
 ```
 
-Пользовательские промты сохраняются в `~/.termux-ai-agent/prompts.json`.
+4. Убедитесь, что `python main.py doctor` видит бинарник `rish`. Переменная `RISH_APPLICATION_ID=com.termux` подставляется агентом автоматически (можно переопределить в `.env` или `config.json`).
+
+### Безопасность `rish`
+
+- Read-only команды (`id`, `getprop`, `dumpsys`, `pm list`, `pm path`, `settings get/list`, `wm size/density`) выполняются сразу в режимах `safe` и `confirm`.
+- Изменяющие команды (`am force-stop`, `pm disable-user`, `settings put`, `input tap/swipe/text`, произвольные `rish_exec`) блокируются в режиме `safe` и запрашивают явное подтверждение пользователя в режиме `confirm` (в терминале или кнопками в Telegram).
+- Катастрофические паттерны (`rm -rf /`, `dd`, `mkfs` и т.д.) заблокированы во всех режимах.
+
+Прямой вызов из CLI или Telegram:
+
+```text
+/rish pm list packages -3
+```
 
 ---
 
-## 🤖 Telegram бот
+## Инструменты агента
 
-1. Создайте бота через `@BotFather` и получите `TELEGRAM_BOT_TOKEN`.
-2. Узнайте свой числовой User ID (можно отправить боту `/id` — он ответит вашим ID, даже пока доступ закрыт).
-3. Укажите `TELEGRAM_ALLOWED_USERS=<ваш_id>` в `.env` или `config.json`.
-4. Запустите бота:
+| Категория | Инструменты |
+| --- | --- |
+| Файлы | `read_file`, `write_file`, `edit_file`, `list_dir`, `search_files`, `file_info`, `manage_file`, `archive_files` |
+| Система | `run_shell`, `system_info`, `list_processes` |
+| Termux:API | `termux_battery_status`, `termux_clipboard`, `termux_notification`, `termux_toast`, `termux_vibrate`, `termux_location`, `termux_camera_photo`, `termux_sms_list`, `termux_sms_send`, `termux_contacts`, `termux_wifi_info`, `termux_tts_speak`, `termux_sensor` |
+| Shizuku (`rish`) | `shizuku_status`, `rish_exec`, `shizuku_packages`, `shizuku_settings`, `shizuku_input`, `shizuku_screencap` |
+| Сеть | `http_request`, `fetch_webpage`, `download_file` |
+
+Посмотреть список всех инструментов в чате: `/tools`.
+
+---
+
+## Кастомные промты и роли
+
+Встроенные роли: `assistant`, `coder`, `sysadmin`, `analyst`, `termux`.
+
+Управление ролями и пользовательскими промтами (работает одинаково в CLI и Telegram):
+
+```text
+/role sysadmin
+/prompt add reviewer Проводи строгий code review: ищи баги, гонки и проблемы безопасности.
+/role reviewer
+/prompt del reviewer
+```
+
+Пользовательские промты хранятся в `~/.termux-ai-agent/prompts.json`.
+
+---
+
+## Telegram-бот
+
+1. Получите токен бота у `@BotFather` и укажите его в `TELEGRAM_BOT_TOKEN`.
+2. Узнайте свой числовой ID (отправьте боту `/id`) и добавьте его в `TELEGRAM_ALLOWED_USERS`.
+3. Запустите бота:
 
 ```bash
 python main.py bot
 ```
 
-### Команды бота
-- `/start`, `/menu` — приветствие и инлайн-меню (Статус, Батарея, Модели, Роли, Очистить)
-- `/status` — состояние агента и устройства
-- `/model [имя]` — выбрать модель из кнопок или задать вручную
-- `/provider [имя] [модель]` — сменить провайдера
-- `/role [имя]` — сменить системную роль
-- `/prompt add <имя> <текст>` / `/prompt del <имя>` — управление своими промтами
-- `/shell <команда>` — выполнить shell-команду с проверкой безопасности
-- `/sendfile <путь>` — отправить файл с телефона в Telegram-чат
-- `/clear` — очистить историю диалога
-- `/id` — показать ваш Telegram User ID
+| Команда | Назначение |
+| --- | --- |
+| `/start`, `/menu` | Инлайн-меню (статус, батарея, модели, роли, очистка чата) |
+| `/status` | Текущие настройки агента и состояние устройства |
+| `/model [имя]` | Выбор модели кнопками или ввод вручную |
+| `/provider [имя] [модель]` | Смена AI-провайдера на лету |
+| `/role [имя]` | Смена роли / системного промта |
+| `/prompt add <имя> <текст>` | Сохранение собственного промта (`/prompt del <имя>` — удаление) |
+| `/shell <команда>` | Прямой запуск команды через политику безопасности |
+| `/rish <команда>` | Прямой запуск команды через Shizuku (`rish -c`) |
+| `/sendfile <путь>` | Отправка файла или фото с устройства в Telegram |
+| `/clear` | Очистка истории текущего чата |
+| `/id` | Показать ваш Telegram User ID |
 
-Для распознавания голосовых сообщений задайте `WHISPER_API_KEY` (или `OPENAI_API_KEY`) и при необходимости `WHISPER_BASE_URL` (поддерживаются OpenAI, Groq и другие совместимые `/audio/transcriptions` API).
-
----
-
-## 🛠 API и инструменты
-
-Агент использует цикл вызова инструментов (tool calling) и автоматически выбирает нужные инструменты:
-
-- **Файлы:** `read_file`, `write_file`, `edit_file`, `list_dir`, `search_files`, `file_info`, `manage_file`, `archive_files`
-- **Система:** `run_shell`, `system_info`, `list_processes`
-- **Termux:API:** `termux_battery_status`, `termux_clipboard`, `termux_notification`, `termux_toast`, `termux_vibrate`, `termux_location`, `termux_camera_photo`, `termux_sms_list`, `termux_sms_send`, `termux_contacts`, `termux_wifi_info`, `termux_tts_speak`, `termux_sensor`
-- **Сеть:** `http_request`, `fetch_webpage`, `download_file`
-
-Список всех инструментов в CLI: `/tools`.
+Голосовые сообщения автоматически расшифровываются, если задан `WHISPER_API_KEY` (или `OPENAI_API_KEY`).
 
 ---
 
-## 💡 Примеры использования
+## Безопасность
 
-### Интерактивный CLI-чат
+| Режим `SECURITY_MODE` | Поведение |
+| --- | --- |
+| `safe` | Разрешены только команды из белого списка `allow_commands` и read-only команды `rish`. Всё остальное блокируется. |
+| `confirm` *(по умолчанию)* | Безопасные команды выполняются сразу; остальные shell/rish команды, удаление файлов и отправка SMS требуют явного подтверждения (`[y/N]` в CLI или кнопки в Telegram). |
+| `unrestricted` | Выполнение без подтверждений; чёрный список катастрофических команд (`deny_patterns`) остаётся активным. |
+
+Дополнительные меры:
+- **Изоляция путей:** параметр `security.allowed_paths` в `config.json` позволяет ограничить файловые операции конкретными директориями.
+- **Закрытый доступ по умолчанию в Telegram:** если `TELEGRAM_ALLOWED_USERS` пуст, бот не принимает команды ни от кого.
+
+---
+
+## Примеры использования
+
+Интерактивный чат в терминале:
 
 ```bash
 python main.py cli
 ```
 
-### Одиночный запрос из скрипта или терминала
+Одиночный запрос:
 
 ```bash
-python main.py ask "Проверь свободное место на диске и найди самые большие файлы в текущей папке"
+python main.py ask "Проверь статус Shizuku и покажи 10 последних установленных пользовательских приложений"
 ```
 
-### Запуск с конкретным провайдером, моделью и ролью
+Запуск с локальной моделью Ollama и ролью `coder`:
 
 ```bash
-python main.py --provider ollama --model llama3.2 --role sysadmin cli
+python main.py --provider ollama --model qwen2.5-coder --role coder cli
 ```
 
-### Запуск тестов
+Запуск модульных тестов:
 
 ```bash
 python -m unittest discover -s tests -v
@@ -274,26 +293,22 @@ python -m unittest discover -s tests -v
 
 ---
 
-## 🔒 Безопасность
+## Диагностика и решение проблем
 
-1. **Три режима `SECURITY_MODE` для `run_shell`:**
-   - `safe` — разрешены только команды из `allow_commands`, всё остальное блокируется (подходит для максимально безопасной работы).
-   - `confirm` *(по умолчанию)* — команды из `allow_commands` выполняются сразу, остальные требуют подтверждения в CLI (`[y/N]`) или кнопкой в Telegram (`✅ Разрешить / ❌ Отклонить`).
-   - `unrestricted` — выполнение без подтверждения (но всё равно блокируются катастрофические паттерны из `deny_patterns`, например `rm -rf /`, `mkfs`, fork-bomb).
-2. **Ограничение путей (`allowed_paths`):** при желании можно указать список разрешённых директорий в `config.json`, за пределы которых файловые инструменты не смогут выйти.
-3. **Защита Telegram-бота:** по умолчанию доступ закрыт для всех, пока не указан `TELEGRAM_ALLOWED_USERS`. Никогда не публикуйте `.env` и `config.json` в открытый доступ.
+Запустите встроенную диагностику:
 
----
+```bash
+python main.py doctor
+```
 
-## 🩹 Устранение проблем
-
-- **`Команда termux-* не найдена`:** установите приложение **Termux:API** из F-Droid (той же сборки, что и сам Termux) и выполните `pkg install termux-api`.
-- **Telegram-бот пишет «Доступ запрещён»:** отправьте боту `/id`, скопируйте число и добавьте его в `TELEGRAM_ALLOWED_USERS` в `.env`.
-- **Ошибка API-ключа (HTTP 401/403):** проверьте `python main.py doctor` и убедитесь, что задан ключ именно для активного `AI_PROVIDER`.
-- **Бот засыпает при блокировке экрана Android:** выполните `termux-wake-lock` перед запуском `python main.py bot` и отключите оптимизацию батареи для Termux в настройках Android.
+Частые проблемы:
+- **`rish` не найден:** проверьте, что оба файла (`rish` и `rish_shizuku.dex`) скопированы в одну папку (например, `$PREFIX/bin`), и для `rish` установлен бит исполнения (`chmod +x`).
+- **Shizuku не отвечает:** откройте приложение Shizuku, убедитесь, что служба запущена и Termux разрешён в списке приложений.
+- **`termux-*` не найден:** установите приложение **Termux:API** из F-Droid (той же подписи, что и Termux) и выполните `pkg install termux-api`.
+- **Бот останавливается при блокировке экрана:** запустите `termux-wake-lock` перед `python main.py bot` и отключите оптимизацию батареи для Termux в настройках Android.
 
 ---
 
-## 📄 Лицензия
+## Лицензия
 
-Проект распространяется под лицензией [MIT](LICENSE).
+Распространяется под лицензией [MIT](LICENSE).

@@ -17,6 +17,8 @@ from termux_agent.config import AgentConfig, load_config
 from termux_agent.core.agent import TermuxAgent
 from termux_agent.prompts import PromptManager
 from termux_agent.providers import ProviderError, create_provider
+from termux_agent.tools.base import ToolContext
+from termux_agent.tools.shizuku import find_rish_binary
 
 
 try:
@@ -75,6 +77,7 @@ def _print_help() -> None:
   /prompt del <имя>             Удалить пользовательский промт
   /session [имя]                Показать сессии или переключиться на другую
   /clear                        Очистить историю текущей сессии
+  /rish <команда>               Выполнить команду через Shizuku (rish -c)
   /tools                        Показать список доступных инструментов
   /exit                         Выйти из чата
 """.strip()
@@ -177,6 +180,16 @@ async def _handle_slash_command(agent: TermuxAgent, line: str) -> bool:
     if cmd == "/clear":
         agent.clear_history()
         _print("История текущей сессии очищена.", style="green")
+        return True
+
+    if cmd == "/rish":
+        rish_cmd = line.strip()[len(parts[0]) :].strip()
+        if not rish_cmd:
+            _print("Использование: `/rish <команда>` (например, `/rish pm list packages -3`)")
+            return True
+        ctx = ToolContext(agent.config, agent.security, agent.workspace, confirm_callback=_cli_confirm)
+        output = await agent.registry.execute("rish_exec", {"command": rish_cmd}, ctx)
+        _print(output)
         return True
 
     if cmd == "/tools":
@@ -337,6 +350,17 @@ def run_doctor(config: AgentConfig) -> int:
     _print(f"Termux:API утилиты: {len(available)}/{len(termux_cmds)} доступно")
     if not available:
         _print("  Подсказка: в Termux установите приложение Termux:API из F-Droid и `pkg install termux-api`.")
+
+    rish_bin = find_rish_binary(config.shizuku.rish_path)
+    shz_state = (
+        f"найден ({rish_bin})"
+        if rish_bin
+        else "не найден (экспортируйте rish и rish_shizuku.dex из Shizuku в $PREFIX/bin)"
+    )
+    _print(
+        f"Shizuku (rish): {'включён' if config.shizuku.enabled else 'отключён'} | "
+        f"бинарник: {shz_state} | RISH_APPLICATION_ID={config.shizuku.application_id}"
+    )
     return 0
 
 

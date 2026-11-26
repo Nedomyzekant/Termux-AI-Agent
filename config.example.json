@@ -76,6 +76,12 @@
     ],
     "allowed_paths": []
   },
+  "shizuku": {
+    "enabled": true,
+    "rish_path": "",
+    "application_id": "com.termux",
+    "timeout": 30
+  },
   "favorite_models": [
     "openai/gpt-4o-mini",
     "anthropic/claude-3.5-sonnet",
