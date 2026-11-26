@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "termux-ai-agent"
+version = "0.1.0"
+description = "OpenClaw analog for Termux: AI agent with multi-provider support, tools, Termux:API, CLI and Telegram bot"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+dependencies = [
+    "httpx>=0.27.0",
+]
+
+[project.optional-dependencies]
+rich = ["rich>=13.7.0"]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+termux-agent = "termux_agent.cli.app:main"
+termux-agent-bot = "termux_agent.telegram.bot:main"
+
+[tool.setuptools.packages.find]
+include = ["termux_agent*"]

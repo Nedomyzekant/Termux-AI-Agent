@@ -1,0 +1,5 @@
+# Minimal pure-Python dependencies (fast install on Termux without C/Rust toolchains)
+httpx>=0.27.0
+
+# Optional: nicer CLI formatting (agent works cleanly without it too)
+# rich>=13.7.0

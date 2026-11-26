@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Local configuration & secrets
+.env
+config.json
+config.local.json
+*.local.json
+
+# Runtime data
+logs/
+*.log
+.termux-ai-agent/
+sessions/
+downloads/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.pytest_cache/
