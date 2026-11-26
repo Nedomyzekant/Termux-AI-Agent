@@ -23,6 +23,7 @@ class CommandEvaluation:
     reason: str
     command: str
     executables: tuple[str, ...] = ()
+    is_catastrophic: bool = False
 
 
 SHELL_CHAIN_OPERATORS = re.compile(r"\s*(?:&&|\|\||;|\|)\s*")
@@ -41,21 +42,21 @@ class SecurityPolicy:
     def evaluate_command(self, command: str) -> CommandEvaluation:
         cmd = command.strip()
         if not cmd:
-            return CommandEvaluation(CommandDecision.DENY, "Пустая команда.", cmd)
+            return CommandEvaluation(CommandDecision.DENY, "Empty command.", cmd)
 
         # Always enforce catastrophic denylist patterns across all modes
         for rx in self._deny_regexes:
             if rx.search(cmd):
                 return CommandEvaluation(
                     CommandDecision.DENY,
-                    f"Команда заблокирована правилом безопасности (`{rx.pattern}`).",
+                    f"Command blocked by security denylist (`{rx.pattern}`).",
                     cmd,
+                    is_catastrophic=True,
                 )
 
         if self.settings.mode == "unrestricted":
-            return CommandEvaluation(CommandDecision.ALLOW, "Режим unrestricted.", cmd)
+            return CommandEvaluation(CommandDecision.ALLOW, "Unrestricted mode enabled.", cmd)
 
-        # Detect command substitution (`...` or $(...)) — require confirmation or block in safe mode
         has_subshell = bool(SUBSHELL_PATTERN.search(cmd))
         segments = [seg.strip() for seg in SHELL_CHAIN_OPERATORS.split(cmd) if seg.strip()]
         executables: list[str] = []
@@ -73,28 +74,28 @@ class SecurityPolicy:
         if not disallowed and not has_subshell:
             return CommandEvaluation(
                 CommandDecision.ALLOW,
-                "Все команды входят в белый список.",
+                "All commands are in the allowlist.",
                 cmd,
                 tuple(executables),
             )
 
         detail = (
-            "Обнаружена подстановка подкоманд (`$(...)` или `` `...` ``)."
+            "Command substitution detected (`$(...)` or backticks)."
             if has_subshell and not disallowed
-            else f"Команды вне белого списка: {', '.join(disallowed)}."
+            else f"Commands outside allowlist: {', '.join(disallowed)}."
         )
 
         if self.settings.mode == "safe":
             return CommandEvaluation(
                 CommandDecision.DENY,
-                f"Заблокировано в режиме `safe`. {detail}",
+                f"Blocked in `safe` mode. {detail}",
                 cmd,
                 tuple(executables),
             )
 
         return CommandEvaluation(
             CommandDecision.CONFIRM,
-            f"Требуется подтверждение пользователя. {detail}",
+            f"User confirmation required. {detail}",
             cmd,
             tuple(executables),
         )
@@ -106,7 +107,6 @@ class SecurityPolicy:
         except ValueError:
             tokens = segment.split()
         for token in tokens:
-            # Skip inline env assignments like FOO=bar
             if "=" in token and not token.startswith(("=", "/", ".")):
                 key, _ = token.split("=", 1)
                 if key.isidentifier():
@@ -133,7 +133,7 @@ class SecurityPolicy:
                 continue
 
         raise PermissionError(
-            f"Доступ к пути `{resolved}` запрещён политикой `allowed_paths`."
+            f"Access to path `{resolved}` is denied by `allowed_paths` policy."
         )
 
 

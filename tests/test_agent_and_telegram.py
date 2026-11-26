@@ -36,15 +36,20 @@ class FakeProvider(BaseProvider):
 class FakeTelegramAPI:
     def __init__(self) -> None:
         self.sent_messages: list[tuple[int, str, Any]] = []
+        self.edited_messages: list[tuple[int, int, str]] = []
         self.answered_callbacks: list[tuple[str, str]] = []
         self.actions: list[tuple[int, str]] = []
 
-    async def send_message(self, chat_id: int, text: str, reply_markup: Any = None, parse_mode: str | None = None):
+    async def send_message(self, chat_id: int, text: str, reply_markup: Any = None, parse_mode: str | None = "HTML"):
         self.sent_messages.append((chat_id, text, reply_markup))
         return [{"message_id": len(self.sent_messages)}]
 
     async def edit_message_text(self, chat_id: int, message_id: int, text: str, reply_markup: Any = None):
+        self.edited_messages.append((chat_id, message_id, text))
         return {}
+
+    async def delete_message(self, chat_id: int, message_id: int) -> bool:
+        return True
 
     async def answer_callback_query(self, callback_query_id: str, text: str = "") -> bool:
         self.answered_callbacks.append((callback_query_id, text))
@@ -106,18 +111,19 @@ class AgentAndTelegramTests(unittest.IsolatedAsyncioTestCase):
             bot = TermuxTelegramBot(cfg, api=fake_api)  # type: ignore[arg-type]
 
             # Unauthorized user gets rejected
-            await bot.handle_update({"message": {"chat": {"id": 100}, "from": {"id": 999}, "text": "привет"}})
-            self.assertIn("Доступ запрещён", fake_api.sent_messages[-1][1])
+            await bot.handle_update({"message": {"chat": {"id": 100}, "from": {"id": 999}, "text": "hello"}})
+            self.assertIn("Access Denied", fake_api.sent_messages[-1][1])
 
             # Authorized user can run /start and /role
             await bot.handle_update({"message": {"chat": {"id": 100}, "from": {"id": 777}, "text": "/start"}})
-            self.assertIn("Termux AI Agent", fake_api.sent_messages[-1][1])
+            self.assertIn("<b>Termux AI Agent", fake_api.sent_messages[-1][1])
+            self.assertIn("<tg-emoji emoji-id=", fake_api.sent_messages[-1][1])
             self.assertIsNotNone(fake_api.sent_messages[-1][2])  # inline keyboard
 
             await bot.handle_update({"message": {"chat": {"id": 100}, "from": {"id": 777}, "text": "/role coder"}})
             self.assertEqual(bot.get_agent(100).role, "coder")
 
-            # Callback query switches model
+            # Callback query switches model and security mode
             await bot.handle_update(
                 {
                     "callback_query": {
@@ -129,6 +135,29 @@ class AgentAndTelegramTests(unittest.IsolatedAsyncioTestCase):
                 }
             )
             self.assertEqual(bot.get_agent(100).model, "openai/gpt-4o")
+
+            await bot.handle_update(
+                {
+                    "callback_query": {
+                        "id": "cb2",
+                        "from": {"id": 777},
+                        "message": {"chat": {"id": 100}, "message_id": 1},
+                        "data": "setsec:safe",
+                    }
+                }
+            )
+            self.assertEqual(cfg.security.mode, "safe")
+
+            # Live progress card + Markdown-to-HTML conversion on agent reply
+            bot.get_agent(100)._provider = FakeProvider(
+                [LLMResponse(content="**Ready** with `code`", model="fake-m", usage=TokenUsage(5, 5, 10))]
+            )
+            bot.get_agent(100)._owns_provider = False
+            await bot.handle_update({"message": {"chat": {"id": 100}, "from": {"id": 777}, "text": "test html"}})
+            self.assertTrue(len(fake_api.edited_messages) >= 1)
+            final_text = fake_api.edited_messages[-1][2]
+            self.assertIn("<b>Ready</b> with <code>code</code>", final_text)
+            self.assertIn("10 tok", final_text)
             await bot.aclose()
 
     def test_split_telegram_message(self) -> None:

@@ -49,6 +49,7 @@
     "bot_token": "",
     "allowed_user_ids": [],
     "poll_timeout": 30,
+    "use_custom_emoji": true,
     "whisper_api_key": "",
     "whisper_base_url": "https://api.openai.com/v1",
     "whisper_model": "whisper-1"

@@ -108,7 +108,7 @@ class ShizukuTests(unittest.IsolatedAsyncioTestCase):
                 patch("asyncio.create_subprocess_exec", side_effect=fake_exec),
             ):
                 status = await reg.execute("shizuku_status", {}, ctx)
-                self.assertIn("Shizuku активен", status)
+                self.assertIn("Shizuku is active", status)
                 self.assertIn("uid=2000(shell)", status)
 
                 # Read-only command does NOT trigger confirmation
@@ -127,7 +127,7 @@ class ShizukuTests(unittest.IsolatedAsyncioTestCase):
 
                 # Catastrophic command is ALWAYS denied
                 cat = await reg.execute("rish_exec", {"command": "rm -rf /"}, ctx)
-                self.assertIn("Заблокировано безопасностью", cat)
+                self.assertIn("Blocked by security policy", cat)
 
     async def test_rish_mutating_blocked_in_safe_mode(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -137,7 +137,7 @@ class ShizukuTests(unittest.IsolatedAsyncioTestCase):
             ctx = ToolContext(cfg, SecurityPolicy(cfg.security), Path(tmp))
 
             out = await reg.execute("rish_exec", {"command": "settings put system screen_brightness 100"}, ctx)
-            self.assertIn("Заблокировано в режиме `safe`", out)
+            self.assertIn("Blocked in `safe` mode", out)
 
     async def test_shizuku_packages_settings_input_screencap(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -169,7 +169,7 @@ class ShizukuTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn("Exit code: 0", inp)
 
                 shot = await reg.execute("shizuku_screencap", {"output_path": "cap.png"}, ctx)
-                self.assertIn("Скриншот сохранён", shot)
+                self.assertIn("Screenshot saved", shot)
 
     async def test_telegram_rish_command(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

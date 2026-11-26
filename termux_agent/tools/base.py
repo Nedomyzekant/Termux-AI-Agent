@@ -82,7 +82,7 @@ class ToolRegistry:
     ) -> str:
         tool = self._tools.get(name)
         if tool is None:
-            return f"Ошибка: неизвестный инструмент `{name}`."
+            return f"Error: unknown tool `{name}`."
         try:
             result = tool.handler(arguments or {}, ctx)
             if inspect.isawaitable(result):
@@ -91,12 +91,12 @@ class ToolRegistry:
                 output = result
             text = output if isinstance(output, str) else json.dumps(output, ensure_ascii=False, indent=2)
         except PermissionError as exc:
-            return f"Отказ безопасности: {exc}"
+            return f"Security denied: {exc}"
         except Exception as exc:
-            return f"Ошибка выполнения инструмента `{name}`: {type(exc).__name__}: {exc}"
+            return f"Tool `{name}` failed: {type(exc).__name__}: {exc}"
 
         max_chars = ctx.config.security.max_output_chars
         if max_chars > 0 and len(text) > max_chars:
             omitted = len(text) - max_chars
-            return text[:max_chars] + f"\n\n... [обрезано {omitted} символов]"
+            return text[:max_chars] + f"\n\n... [truncated {omitted} chars]"
         return text

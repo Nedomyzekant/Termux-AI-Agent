@@ -10,20 +10,19 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from termux_agent.security import CommandDecision, SHELL_CHAIN_OPERATORS, SUBSHELL_PATTERN
+from termux_agent.security import SHELL_CHAIN_OPERATORS, SUBSHELL_PATTERN
 from termux_agent.tools.base import Tool, ToolContext
 
 
 SHIZUKU_SETUP_HINT = (
-    "Бинарник `rish` (Shizuku) не найден.\n"
-    "Как настроить Shizuku в Termux:\n"
-    "1. Запустите службу Shizuku в приложении Shizuku (через беспроводную отладку или ADB).\n"
-    "2. В приложении Shizuku откройте «Use Shizuku in terminal apps» -> «Export files».\n"
-    "3. Скопируйте `rish` и `rish_shizuku.dex` в `$PREFIX/bin` (или `~/rish`) и выполните `chmod +x $PREFIX/bin/rish`.\n"
-    "4. При необходимости укажите путь в `SHIZUKU_RISH_PATH` и `RISH_APPLICATION_ID=com.termux`."
+    "Shizuku `rish` binary was not found.\n"
+    "Setup instructions for Termux:\n"
+    "1. Start the Shizuku service in the Shizuku app (via Wireless Debugging or ADB).\n"
+    "2. Open 'Use Shizuku in terminal apps' -> 'Export files' in Shizuku.\n"
+    "3. Copy `rish` and `rish_shizuku.dex` into `$PREFIX/bin` (or `~/rish`) and run `chmod +x $PREFIX/bin/rish`.\n"
+    "4. Optionally configure `SHIZUKU_RISH_PATH` and `RISH_APPLICATION_ID=com.termux`."
 )
 
-# Read-only ADB/Android commands safe to execute via rish without interactive confirmation
 RISH_READONLY_COMMANDS: tuple[tuple[str, ...], ...] = (
     ("id",),
     ("whoami",),
@@ -110,7 +109,7 @@ def is_rish_command_readonly(command: str) -> bool:
 
 async def _exec_rish_raw(command: str, ctx: ToolContext, timeout: int | None = None) -> tuple[int, str, str]:
     if not ctx.config.shizuku.enabled:
-        return 1, "", "Поддержка Shizuku отключена в конфигурации (`shizuku.enabled = false`)."
+        return 1, "", "Shizuku support is disabled in configuration (`shizuku.enabled = false`)."
 
     rish_bin = find_rish_binary(ctx.config.shizuku.rish_path)
     if not rish_bin:
@@ -133,7 +132,7 @@ async def _exec_rish_raw(command: str, ctx: ToolContext, timeout: int | None = N
     except asyncio.TimeoutError:
         proc.kill()
         await proc.wait()
-        return 124, "", f"Команда rish превысила таймаут ({effective_timeout} сек): `{command}`"
+        return 124, "", f"rish command timed out ({effective_timeout}s): `{command}`"
 
     return (
         int(proc.returncode or 0),
@@ -143,7 +142,7 @@ async def _exec_rish_raw(command: str, ctx: ToolContext, timeout: int | None = N
 
 
 def _format_rish_result(code: int, stdout: str, stderr: str) -> str:
-    if code == 127 and stderr.startswith("Бинарник `rish`"):
+    if code == 127 and stderr.startswith("Shizuku `rish`"):
         return stderr
     parts = [f"Exit code: {code}"]
     if stdout:
@@ -151,56 +150,55 @@ def _format_rish_result(code: int, stdout: str, stderr: str) -> str:
     if stderr:
         parts.append(f"STDERR:\n{stderr}")
     if not stdout and not stderr:
-        parts.append("(вывод отсутствует)")
+        parts.append("(no output)")
     return "\n\n".join(parts)
 
 
 async def _shizuku_status(args: dict[str, Any], ctx: ToolContext) -> str:
     if not ctx.config.shizuku.enabled:
-        return "Shizuku отключён в конфигурации (`SHIZUKU_ENABLED=false`)."
+        return "Shizuku is disabled in configuration (`SHIZUKU_ENABLED=false`)."
     rish_bin = find_rish_binary(ctx.config.shizuku.rish_path)
     if not rish_bin:
         return SHIZUKU_SETUP_HINT
     code, stdout, stderr = await _exec_rish_raw("id", ctx, timeout=10)
     if code != 0:
         return (
-            f"Бинарник `rish` найден ({rish_bin}), но служба Shizuku не отвечает (код {code}).\n"
-            f"Детали: {stderr or stdout or 'нет вывода'}\n"
-            "Проверьте, запущен ли Shizuku и выдано ли разрешение для Termux."
+            f"Found `rish` binary ({rish_bin}), but the Shizuku service is not responding (exit {code}).\n"
+            f"Details: {stderr or stdout or 'no output'}\n"
+            "Verify that Shizuku is running and Termux is authorized."
         )
     return (
-        f"Shizuku активен и доступен.\n"
-        f"Бинарник: {rish_bin}\n"
+        f"Shizuku is active and ready.\n"
+        f"Binary: {rish_bin}\n"
         f"RISH_APPLICATION_ID: {ctx.config.shizuku.application_id}\n"
-        f"Контекст выполнения: {stdout}"
+        f"Execution identity: {stdout}"
     )
 
 
 async def _rish_exec(args: dict[str, Any], ctx: ToolContext) -> str:
     command = str(args.get("command", "")).strip()
     if not command:
-        return "Ошибка: параметр `command` обязателен."
+        return "Error: `command` parameter is required."
 
-    # Always enforce catastrophic denylist from SecurityPolicy
     eval_res = ctx.security.evaluate_command(command)
-    if eval_res.decision == CommandDecision.DENY and "правилом безопасности" in eval_res.reason:
-        return f"Заблокировано безопасностью: {eval_res.reason}"
+    if eval_res.is_catastrophic:
+        return f"Blocked by security policy: {eval_res.reason}"
 
     readonly = is_rish_command_readonly(command)
     mode = ctx.config.security.mode
     if not readonly:
         if mode == "safe":
             return (
-                "Заблокировано в режиме `safe`: через `rish` разрешены только read-only команды "
+                "Blocked in `safe` mode: only read-only commands are permitted via `rish` "
                 "(`pm list`, `dumpsys`, `settings get`, `getprop`, `id`, `wm`)."
             )
         if mode == "confirm":
             approved = await ctx.request_confirmation(
                 "rish",
-                f"Выполнить привилегированную команду через Shizuku (`rish`):\n`{command}`",
+                f"Execute privileged command via Shizuku (`rish`):\n`{command}`",
             )
             if not approved:
-                return f"Выполнение команды через Shizuku отклонено: `{command}`"
+                return f"Shizuku command denied: `{command}`"
 
     timeout = int(args.get("timeout") or ctx.config.shizuku.timeout)
     code, stdout, stderr = await _exec_rish_raw(command, ctx, timeout=timeout)
@@ -223,32 +221,32 @@ async def _shizuku_packages(args: dict[str, Any], ctx: ToolContext) -> str:
         if filter_q:
             lines = [p for p in lines if filter_q in p.lower()]
         if not lines:
-            return "Пакеты по заданному фильтру не найдены."
-        return f"Найдено пакетов: {len(lines)}\n" + "\n".join(lines[:200])
+            return "No packages matched the given filter."
+        return f"Packages found: {len(lines)}\n" + "\n".join(lines[:200])
 
     if not package or not _SAFE_PACKAGE_RE.match(package):
-        return "Ошибка: укажите корректное имя пакета (например, `com.example.app`)."
+        return "Error: provide a valid package name (e.g. `com.example.app`)."
 
     if action == "info":
         code, stdout, stderr = await _exec_rish_raw(f"pm path {package}", ctx)
         return _format_rish_result(code, stdout, stderr)
 
     mutating_map = {
-        "force_stop": (f"am force-stop {package}", f"Принудительно остановить `{package}`"),
-        "enable": (f"pm enable {package}", f"Включить пакет `{package}`"),
-        "disable": (f"pm disable-user --user 0 {package}", f"Отключить пакет `{package}` для текущего пользователя"),
+        "force_stop": (f"am force-stop {package}", f"Force-stop `{package}`"),
+        "enable": (f"pm enable {package}", f"Enable package `{package}`"),
+        "disable": (f"pm disable-user --user 0 {package}", f"Disable package `{package}` for current user"),
         "launch": (
             f"monkey -p {package} -c android.intent.category.LAUNCHER 1",
-            f"Запустить приложение `{package}`",
+            f"Launch application `{package}`",
         ),
     }
     if action not in mutating_map:
-        return "Неподдерживаемое действие. Доступны: `list`, `info`, `force_stop`, `enable`, `disable`, `launch`."
+        return "Unsupported action. Available: `list`, `info`, `force_stop`, `enable`, `disable`, `launch`."
 
     cmd, desc = mutating_map[action]
-    approved = await ctx.request_confirmation("shizuku_packages", f"{desc}\nКоманда: `rish -c \"{cmd}\"`")
+    approved = await ctx.request_confirmation("shizuku_packages", f"{desc}\nCommand: `rish -c \"{cmd}\"`")
     if not approved:
-        return f"Действие `{action}` для `{package}` отклонено политикой безопасности или пользователем."
+        return f"Action `{action}` for `{package}` was denied by security policy or user."
     code, stdout, stderr = await _exec_rish_raw(cmd, ctx)
     return _format_rish_result(code, stdout, stderr)
 
@@ -260,14 +258,14 @@ async def _shizuku_settings(args: dict[str, Any], ctx: ToolContext) -> str:
     value = args.get("value")
 
     if namespace not in ("system", "secure", "global"):
-        return "Ошибка: `namespace` должен быть `system`, `secure` или `global`."
+        return "Error: `namespace` must be `system`, `secure`, or `global`."
 
     if action == "list":
         code, stdout, stderr = await _exec_rish_raw(f"settings list {namespace}", ctx)
         return _format_rish_result(code, stdout, stderr)
 
     if not key or not _SAFE_SETTING_KEY_RE.match(key):
-        return "Ошибка: укажите корректный `key` настройки Android."
+        return "Error: provide a valid Android setting `key`."
 
     if action == "get":
         code, stdout, stderr = await _exec_rish_raw(f"settings get {namespace} {key}", ctx)
@@ -275,16 +273,16 @@ async def _shizuku_settings(args: dict[str, Any], ctx: ToolContext) -> str:
 
     if action == "put":
         if value is None:
-            return "Ошибка: для `put` укажите `value`."
+            return "Error: `put` requires a `value` parameter."
         val_quoted = shlex.quote(str(value))
         cmd = f"settings put {namespace} {key} {val_quoted}"
-        approved = await ctx.request_confirmation("shizuku_settings", f"Изменить настройку Android:\n`{cmd}`")
+        approved = await ctx.request_confirmation("shizuku_settings", f"Modify Android setting:\n`{cmd}`")
         if not approved:
-            return "Изменение настройки Android отклонено."
+            return "Android setting modification denied."
         code, stdout, stderr = await _exec_rish_raw(cmd, ctx)
         return _format_rish_result(code, stdout, stderr)
 
-    return "Неподдерживаемое действие. Доступны: `get`, `list`, `put`."
+    return "Unsupported action. Available: `get`, `list`, `put`."
 
 
 async def _shizuku_input(args: dict[str, Any], ctx: ToolContext) -> str:
@@ -300,20 +298,20 @@ async def _shizuku_input(args: dict[str, Any], ctx: ToolContext) -> str:
     elif action == "keyevent":
         key = str(args.get("key", "")).strip()
         if not key or not re.match(r"^[A-Z0-9_]+$", key):
-            return "Ошибка: укажите корректный `key` (например, `KEYCODE_HOME`, `KEYCODE_BACK`, `26`)."
+            return "Error: provide a valid `key` (e.g. `KEYCODE_HOME`, `KEYCODE_BACK`, `26`)."
         cmd = f"input keyevent {key}"
     elif action == "text":
         text = str(args.get("text", ""))
         if not text:
-            return "Ошибка: параметр `text` обязателен."
+            return "Error: `text` parameter is required."
         escaped = text.replace(" ", "%s")
         cmd = f"input text {shlex.quote(escaped)}"
     else:
-        return "Неподдерживаемое действие. Доступны: `tap`, `swipe`, `keyevent`, `text`."
+        return "Unsupported action. Available: `tap`, `swipe`, `keyevent`, `text`."
 
-    approved = await ctx.request_confirmation("shizuku_input", f"Симуляция ввода на устройстве:\n`{cmd}`")
+    approved = await ctx.request_confirmation("shizuku_input", f"Simulate device input:\n`{cmd}`")
     if not approved:
-        return "Действие `shizuku_input` отклонено."
+        return "`shizuku_input` action denied."
     code, stdout, stderr = await _exec_rish_raw(cmd, ctx)
     return _format_rish_result(code, stdout, stderr)
 
@@ -325,7 +323,7 @@ async def _shizuku_screencap(args: dict[str, Any], ctx: ToolContext) -> str:
     cmd = f"screencap -p {shlex.quote(str(resolved))}"
     code, stdout, stderr = await _exec_rish_raw(cmd, ctx, timeout=20)
     if code == 0:
-        return f"Скриншот сохранён: {resolved}"
+        return f"Screenshot saved: {resolved}"
     return _format_rish_result(code, stdout, stderr)
 
 
@@ -334,7 +332,7 @@ def build_shizuku_tools() -> list[Tool]:
         Tool(
             name="shizuku_status",
             category="shizuku",
-            description="Проверить доступность бинарника `rish` и статус службы Shizuku.",
+            description="Check whether `rish` is installed and the Shizuku service is active.",
             parameters={"type": "object", "properties": {}},
             handler=_shizuku_status,
         ),
@@ -342,15 +340,15 @@ def build_shizuku_tools() -> list[Tool]:
             name="rish_exec",
             category="shizuku",
             description=(
-                "Выполнить команду с привилегиями ADB-shell через Shizuku (`rish -c <command>`). "
-                "Read-only команды (pm list, dumpsys, settings get, getprop) работают сразу, "
-                "изменяющие требуют подтверждения."
+                "Execute a privileged ADB-shell command via Shizuku (`rish -c <command>`). "
+                "Read-only commands (pm list, dumpsys, settings get, getprop) run immediately; "
+                "mutating commands require confirmation."
             ),
             parameters={
                 "type": "object",
                 "properties": {
-                    "command": {"type": "string", "description": "Команда для выполнения через rish -c"},
-                    "timeout": {"type": "integer", "description": "Таймаут в секундах (до 300)"},
+                    "command": {"type": "string", "description": "Command to execute via rish -c"},
+                    "timeout": {"type": "integer", "description": "Timeout in seconds (max 300)"},
                 },
                 "required": ["command"],
             },
@@ -359,7 +357,7 @@ def build_shizuku_tools() -> list[Tool]:
         Tool(
             name="shizuku_packages",
             category="shizuku",
-            description="Управление Android-приложениями через Shizuku: list, info, force_stop, enable, disable, launch.",
+            description="Manage Android packages via Shizuku: list, info, force_stop, enable, disable, launch.",
             parameters={
                 "type": "object",
                 "properties": {
@@ -367,13 +365,13 @@ def build_shizuku_tools() -> list[Tool]:
                         "type": "string",
                         "enum": ["list", "info", "force_stop", "enable", "disable", "launch"],
                     },
-                    "package": {"type": "string", "description": "Имя пакета (например, com.whatsapp)"},
+                    "package": {"type": "string", "description": "Package name (e.g. com.whatsapp)"},
                     "scope": {
                         "type": "string",
                         "enum": ["third_party", "system", "all", "disabled", "enabled"],
-                        "description": "Фильтр для action=list",
+                        "description": "Filter scope for action=list",
                     },
-                    "filter": {"type": "string", "description": "Подстрока для фильтрации списка пакетов"},
+                    "filter": {"type": "string", "description": "Substring filter for package names"},
                 },
                 "required": ["action"],
             },
@@ -382,14 +380,14 @@ def build_shizuku_tools() -> list[Tool]:
         Tool(
             name="shizuku_settings",
             category="shizuku",
-            description="Чтение (`get`, `list`) и изменение (`put`) настроек Android (`system`, `secure`, `global`) через Shizuku.",
+            description="Read (`get`, `list`) or write (`put`) Android `system`, `secure`, or `global` settings via Shizuku.",
             parameters={
                 "type": "object",
                 "properties": {
                     "action": {"type": "string", "enum": ["get", "list", "put"]},
                     "namespace": {"type": "string", "enum": ["system", "secure", "global"]},
-                    "key": {"type": "string", "description": "Ключ настройки (например, screen_brightness)"},
-                    "value": {"type": "string", "description": "Новое значение (для action=put)"},
+                    "key": {"type": "string", "description": "Setting key (e.g. screen_brightness)"},
+                    "value": {"type": "string", "description": "New value (for action=put)"},
                 },
                 "required": ["action", "namespace"],
             },
@@ -398,18 +396,18 @@ def build_shizuku_tools() -> list[Tool]:
         Tool(
             name="shizuku_input",
             category="shizuku",
-            description="Эмуляция нажатий, свайпов, кнопок и ввода текста на экране Android через Shizuku (`input`).",
+            description="Simulate taps, swipes, keyevents, or text input on Android via Shizuku (`input`).",
             parameters={
                 "type": "object",
                 "properties": {
                     "action": {"type": "string", "enum": ["tap", "swipe", "keyevent", "text"]},
-                    "x": {"type": "integer", "description": "Координата X"},
-                    "y": {"type": "integer", "description": "Координата Y"},
-                    "x2": {"type": "integer", "description": "Конечная X (для swipe)"},
-                    "y2": {"type": "integer", "description": "Конечная Y (для swipe)"},
-                    "duration_ms": {"type": "integer", "description": "Длительность swipe в мс"},
-                    "key": {"type": "string", "description": "Код клавиши для keyevent (например, KEYCODE_HOME)"},
-                    "text": {"type": "string", "description": "Текст для ввода (action=text)"},
+                    "x": {"type": "integer", "description": "X coordinate"},
+                    "y": {"type": "integer", "description": "Y coordinate"},
+                    "x2": {"type": "integer", "description": "End X coordinate (for swipe)"},
+                    "y2": {"type": "integer", "description": "End Y coordinate (for swipe)"},
+                    "duration_ms": {"type": "integer", "description": "Swipe duration in ms"},
+                    "key": {"type": "string", "description": "Keyevent name or code (e.g. KEYCODE_HOME)"},
+                    "text": {"type": "string", "description": "Text to type (for action=text)"},
                 },
                 "required": ["action"],
             },
@@ -418,11 +416,11 @@ def build_shizuku_tools() -> list[Tool]:
         Tool(
             name="shizuku_screencap",
             category="shizuku",
-            description="Сделать скриншот экрана Android через Shizuku (`screencap -p`).",
+            description="Capture an Android screenshot via Shizuku (`screencap -p`).",
             parameters={
                 "type": "object",
                 "properties": {
-                    "output_path": {"type": "string", "description": "Путь сохранения PNG (по умолчанию screenshot.png)"},
+                    "output_path": {"type": "string", "description": "Output PNG path (default screenshot.png)"},
                 },
             },
             handler=_shizuku_screencap,

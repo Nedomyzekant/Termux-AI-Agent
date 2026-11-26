@@ -56,6 +56,7 @@ class TelegramSettings:
     bot_token: str = ""
     allowed_user_ids: list[int] = field(default_factory=list)
     poll_timeout: int = 30
+    use_custom_emoji: bool = True
     whisper_api_key: str = ""
     whisper_base_url: str = "https://api.openai.com/v1"
     whisper_model: str = "whisper-1"
@@ -173,6 +174,7 @@ class AgentConfig:
                 "bot_token": self.telegram.bot_token,
                 "allowed_user_ids": self.telegram.allowed_user_ids,
                 "poll_timeout": self.telegram.poll_timeout,
+                "use_custom_emoji": self.telegram.use_custom_emoji,
                 "whisper_api_key": self.telegram.whisper_api_key,
                 "whisper_base_url": self.telegram.whisper_base_url,
                 "whisper_model": self.telegram.whisper_model,
@@ -279,6 +281,8 @@ def _merge_dict_into_config(cfg: AgentConfig, data: dict[str, Any]) -> None:
             cfg.telegram.allowed_user_ids = [int(x) for x in tg["allowed_user_ids"]]
         if "poll_timeout" in tg:
             cfg.telegram.poll_timeout = int(tg["poll_timeout"])
+        if "use_custom_emoji" in tg:
+            cfg.telegram.use_custom_emoji = bool(tg["use_custom_emoji"])
         if "whisper_api_key" in tg:
             cfg.telegram.whisper_api_key = str(tg["whisper_api_key"] or "")
         if "whisper_base_url" in tg:
@@ -355,6 +359,8 @@ def _apply_env_overrides(cfg: AgentConfig, env: dict[str, str]) -> None:
         cfg.telegram.bot_token = get("TELEGRAM_BOT_TOKEN")
     if get("TELEGRAM_ALLOWED_USERS"):
         cfg.telegram.allowed_user_ids = _parse_int_list(get("TELEGRAM_ALLOWED_USERS"))
+    if get("TELEGRAM_CUSTOM_EMOJI"):
+        cfg.telegram.use_custom_emoji = get("TELEGRAM_CUSTOM_EMOJI").lower() not in ("0", "false", "no", "off")
     if get("WHISPER_API_KEY"):
         cfg.telegram.whisper_api_key = get("WHISPER_API_KEY")
     if get("WHISPER_BASE_URL"):

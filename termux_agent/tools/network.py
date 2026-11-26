@@ -31,9 +31,9 @@ async def _http_request(args: dict[str, Any], ctx: ToolContext) -> str:
     url = str(args.get("url", "")).strip()
     method = str(args.get("method") or "GET").strip().upper()
     if not url.startswith(("http://", "https://")):
-        return "Ошибка: URL должен начинаться с `http://` или `https://`."
+        return "Error: URL must start with `http://` or `https://`."
     if method not in ("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"):
-        return f"Неподдерживаемый HTTP-метод: {method}"
+        return f"Unsupported HTTP method: {method}"
 
     headers = args.get("headers") if isinstance(args.get("headers"), dict) else {}
     body = args.get("body")
@@ -53,7 +53,7 @@ async def _http_request(args: dict[str, Any], ctx: ToolContext) -> str:
 async def _fetch_webpage(args: dict[str, Any], ctx: ToolContext) -> str:
     url = str(args.get("url", "")).strip()
     if not url.startswith(("http://", "https://")):
-        return "Ошибка: URL должен начинаться с `http://` или `https://`."
+        return "Error: URL must start with `http://` or `https://`."
 
     async with httpx.AsyncClient(
         timeout=30,
@@ -63,7 +63,7 @@ async def _fetch_webpage(args: dict[str, Any], ctx: ToolContext) -> str:
         resp = await client.get(url)
 
     if resp.status_code >= 400:
-        return f"Ошибка загрузки страницы: HTTP {resp.status_code}"
+        return f"Failed to fetch page: HTTP {resp.status_code}"
     ctype = resp.headers.get("content-type", "").lower()
     if "html" in ctype:
         return _html_to_text(resp.text)
@@ -74,27 +74,27 @@ async def _download_file(args: dict[str, Any], ctx: ToolContext) -> str:
     url = str(args.get("url", "")).strip()
     dest_str = str(args.get("destination", "")).strip()
     if not url.startswith(("http://", "https://")) or not dest_str:
-        return "Ошибка: укажите корректный `url` и `destination`."
+        return "Error: provide a valid `url` and `destination`."
 
     dest = ctx.security.check_path(dest_str, ctx.workspace)
     dest.parent.mkdir(parents=True, exist_ok=True)
-    max_bytes = 50 * 1024 * 1024  # 50 MB safety cap
+    max_bytes = 50 * 1024 * 1024
     total = 0
 
     async with httpx.AsyncClient(timeout=60, follow_redirects=True) as client:
         async with client.stream("GET", url) as resp:
             if resp.status_code >= 400:
-                return f"Ошибка скачивания: HTTP {resp.status_code}"
+                return f"Download failed: HTTP {resp.status_code}"
             with dest.open("wb") as fh:
                 async for chunk in resp.aiter_bytes(65536):
                     total += len(chunk)
                     if total > max_bytes:
                         fh.close()
                         dest.unlink(missing_ok=True)
-                        return "Ошибка: файл превышает лимит 50 MB."
+                        return "Error: file exceeds the 50 MB safety limit."
                     fh.write(chunk)
 
-    return f"Скачано в {dest} ({total} байт)."
+    return f"Downloaded to {dest} ({total} bytes)."
 
 
 def build_network_tools() -> list[Tool]:
@@ -102,15 +102,15 @@ def build_network_tools() -> list[Tool]:
         Tool(
             name="http_request",
             category="network",
-            description="Выполнить HTTP/REST запрос (GET, POST, PUT, PATCH, DELETE).",
+            description="Perform an HTTP/REST request (GET, POST, PUT, PATCH, DELETE, HEAD).",
             parameters={
                 "type": "object",
                 "properties": {
-                    "url": {"type": "string", "description": "URL запроса"},
+                    "url": {"type": "string", "description": "Request URL"},
                     "method": {"type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"]},
-                    "headers": {"type": "object", "description": "HTTP-заголовки"},
-                    "body": {"type": "string", "description": "Тело запроса (строка или JSON)"},
-                    "timeout": {"type": "integer", "description": "Таймаут в секундах"},
+                    "headers": {"type": "object", "description": "HTTP headers"},
+                    "body": {"type": "string", "description": "Request body (string or JSON)"},
+                    "timeout": {"type": "integer", "description": "Timeout in seconds"},
                 },
                 "required": ["url"],
             },
@@ -119,10 +119,10 @@ def build_network_tools() -> list[Tool]:
         Tool(
             name="fetch_webpage",
             category="network",
-            description="Загрузить веб-страницу и извлечь читаемый текст без HTML-тегов.",
+            description="Fetch a webpage and extract clean readable text without HTML tags.",
             parameters={
                 "type": "object",
-                "properties": {"url": {"type": "string", "description": "URL страницы"}},
+                "properties": {"url": {"type": "string", "description": "Webpage URL"}},
                 "required": ["url"],
             },
             handler=_fetch_webpage,
@@ -130,12 +130,12 @@ def build_network_tools() -> list[Tool]:
         Tool(
             name="download_file",
             category="network",
-            description="Скачать файл по URL в указанный путь (до 50 MB).",
+            description="Download a file from a URL to a local path (up to 50 MB).",
             parameters={
                 "type": "object",
                 "properties": {
-                    "url": {"type": "string", "description": "URL файла"},
-                    "destination": {"type": "string", "description": "Путь для сохранения"},
+                    "url": {"type": "string", "description": "File URL"},
+                    "destination": {"type": "string", "description": "Destination file path"},
                 },
                 "required": ["url", "destination"],
             },

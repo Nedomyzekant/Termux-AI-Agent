@@ -188,13 +188,13 @@ class TermuxAgent:
                     )
                 continue
 
-            final_reply = response.content.strip() or "(пустой ответ от модели)"
+            final_reply = response.content.strip() or "(empty response from model)"
             self.session.messages.append({"role": "assistant", "content": final_reply})
             break
         else:
             final_reply = (
-                "Достигнут лимит шагов вызова инструментов "
-                f"(`max_iterations={max_iter}`). Попробуйте уточнить задачу."
+                "Reached maximum tool-calling iterations "
+                f"(`max_iterations={max_iter}`). Please refine your request."
             )
             self.session.messages.append({"role": "assistant", "content": final_reply})
 

@@ -41,7 +41,7 @@ class AnthropicProvider(BaseProvider):
         max_tokens: int = 2048,
     ) -> LLMResponse:
         if not self.api_key:
-            raise ProviderError("Провайдер `anthropic`: не указан ANTHROPIC_API_KEY.")
+            raise ProviderError("Provider `anthropic`: ANTHROPIC_API_KEY is not configured.")
 
         system_parts: list[str] = []
         converted: list[dict[str, Any]] = []
@@ -99,10 +99,10 @@ class AnthropicProvider(BaseProvider):
         try:
             resp = await self._client.post(f"{self.base_url}/messages", headers=headers, json=payload)
         except httpx.HTTPError as exc:
-            raise ProviderError(f"Сетевая ошибка Anthropic: {exc}") from exc
+            raise ProviderError(f"Anthropic network error: {exc}") from exc
 
         if resp.status_code >= 400:
-            raise ProviderError(f"Ошибка Anthropic API (HTTP {resp.status_code}): {resp.text[:400]}")
+            raise ProviderError(f"Anthropic API error (HTTP {resp.status_code}): {resp.text[:400]}")
 
         data = resp.json()
         text_chunks: list[str] = []

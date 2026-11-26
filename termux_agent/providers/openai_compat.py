@@ -59,10 +59,10 @@ class OpenAICompatProvider(BaseProvider):
         max_tokens: int = 2048,
     ) -> LLMResponse:
         if not self.base_url:
-            raise ProviderError(f"Провайдер `{self.name}`: не указан `base_url`.")
+            raise ProviderError(f"Provider `{self.name}`: missing `base_url`.")
         if self.name in ("openrouter", "openai") and not self.api_key:
             raise ProviderError(
-                f"Провайдер `{self.name}`: не указан API-ключ. Задайте его в `.env` или `config.json`."
+                f"Provider `{self.name}`: API key is not configured. Set it in `.env` or `config.json`."
             )
 
         payload: dict[str, Any] = {
@@ -79,21 +79,21 @@ class OpenAICompatProvider(BaseProvider):
         try:
             resp = await self._client.post(url, headers=self._headers(), json=payload)
         except httpx.HTTPError as exc:
-            raise ProviderError(f"Сетевая ошибка ({self.name}): {exc}") from exc
+            raise ProviderError(f"Network error ({self.name}): {exc}") from exc
 
         if resp.status_code >= 400:
             raise ProviderError(
-                f"Ошибка API {self.name} (HTTP {resp.status_code}): {_extract_error_message(resp)}"
+                f"{self.name} API error (HTTP {resp.status_code}): {_extract_error_message(resp)}"
             )
 
         try:
             data = resp.json()
         except ValueError as exc:
-            raise ProviderError(f"Некорректный JSON от {self.name}: {resp.text[:300]}") from exc
+            raise ProviderError(f"Invalid JSON from {self.name}: {resp.text[:300]}") from exc
 
         choices = data.get("choices") or []
         if not choices:
-            raise ProviderError(f"Пустой ответ от {self.name}: {data}")
+            raise ProviderError(f"Empty response from {self.name}: {data}")
 
         choice = choices[0]
         msg = choice.get("message") or {}
@@ -158,7 +158,7 @@ async def transcribe_audio_whisper(
 ) -> str:
     """Transcribe an audio file using an OpenAI-compatible `/audio/transcriptions` endpoint."""
     if not api_key:
-        raise ProviderError("Не указан WHISPER_API_KEY (или OPENAI_API_KEY) для распознавания голоса.")
+        raise ProviderError("Missing WHISPER_API_KEY (or OPENAI_API_KEY) for voice transcription.")
     url = f"{base_url.rstrip('/')}/audio/transcriptions"
     owns_client = client is None
     http = client or httpx.AsyncClient(timeout=120.0)
@@ -170,12 +170,12 @@ async def transcribe_audio_whisper(
         resp = await http.post(url, headers=headers, data=data, files=files)
         if resp.status_code >= 400:
             raise ProviderError(
-                f"Ошибка Whisper API (HTTP {resp.status_code}): {_extract_error_message(resp)}"
+                f"Whisper API error (HTTP {resp.status_code}): {_extract_error_message(resp)}"
             )
         payload = resp.json()
         return str(payload.get("text", "")).strip()
     except httpx.HTTPError as exc:
-        raise ProviderError(f"Сетевая ошибка Whisper API: {exc}") from exc
+        raise ProviderError(f"Whisper API network error: {exc}") from exc
     finally:
         if owns_client:
             await http.aclose()

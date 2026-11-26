@@ -27,10 +27,10 @@ def _human_size(num_bytes: int) -> str:
 def _read_file(args: dict[str, Any], ctx: ToolContext) -> str:
     path_str = str(args.get("path", "")).strip()
     if not path_str:
-        return "Ошибка: параметр `path` обязателен."
+        return "Error: `path` parameter is required."
     path = ctx.security.check_path(path_str, ctx.workspace)
     if not path.is_file():
-        return f"Файл не найден: {path}"
+        return f"File not found: {path}"
     start_line = max(1, int(args.get("start_line") or 1))
     end_line = int(args.get("end_line") or 0)
     text = path.read_text(encoding="utf-8", errors="replace")
@@ -39,7 +39,7 @@ def _read_file(args: dict[str, Any], ctx: ToolContext) -> str:
         end_line = min(len(lines), start_line + 299)
     selected = lines[start_line - 1 : end_line]
     numbered = [f"{idx}: {line}" for idx, line in enumerate(selected, start=start_line)]
-    header = f"Файл: {path} (строки {start_line}-{min(end_line, len(lines))} из {len(lines)})\n"
+    header = f"File: {path} (lines {start_line}-{min(end_line, len(lines))} of {len(lines)})\n"
     return header + "\n".join(numbered)
 
 
@@ -48,14 +48,14 @@ def _write_file(args: dict[str, Any], ctx: ToolContext) -> str:
     content = str(args.get("content", ""))
     append = bool(args.get("append", False))
     if not path_str:
-        return "Ошибка: параметр `path` обязателен."
+        return "Error: `path` parameter is required."
     path = ctx.security.check_path(path_str, ctx.workspace)
     path.parent.mkdir(parents=True, exist_ok=True)
     mode = "a" if append else "w"
     with path.open(mode, encoding="utf-8") as fh:
         fh.write(content)
-    action = "Дописано в файл" if append else "Записано в файл"
-    return f"{action}: {path} ({_human_size(len(content.encode('utf-8')))})"
+    action = "Appended to" if append else "Wrote"
+    return f"{action} {path} ({_human_size(len(content.encode('utf-8')))})"
 
 
 def _edit_file(args: dict[str, Any], ctx: ToolContext) -> str:
@@ -64,18 +64,18 @@ def _edit_file(args: dict[str, Any], ctx: ToolContext) -> str:
     new_text = str(args.get("new_text", ""))
     replace_all = bool(args.get("replace_all", False))
     if not path_str or not old_text:
-        return "Ошибка: параметры `path` и `old_text` обязательны."
+        return "Error: `path` and `old_text` parameters are required."
     path = ctx.security.check_path(path_str, ctx.workspace)
     if not path.is_file():
-        return f"Файл не найден: {path}"
+        return f"File not found: {path}"
     content = path.read_text(encoding="utf-8")
     count = content.count(old_text)
     if count == 0:
-        return f"Фрагмент `old_text` не найден в {path}."
+        return f"`old_text` was not found in {path}."
     updated = content.replace(old_text, new_text) if replace_all else content.replace(old_text, new_text, 1)
     path.write_text(updated, encoding="utf-8")
     replaced = count if replace_all else 1
-    return f"Обновлён файл {path}: выполнено замен — {replaced}."
+    return f"Updated {path}: {replaced} replacement(s) applied."
 
 
 def _list_dir(args: dict[str, Any], ctx: ToolContext) -> str:
@@ -84,18 +84,18 @@ def _list_dir(args: dict[str, Any], ctx: ToolContext) -> str:
     max_entries = max(1, min(int(args.get("max_entries") or 100), 500))
     path = ctx.security.check_path(path_str, ctx.workspace)
     if not path.exists():
-        return f"Путь не найден: {path}"
+        return f"Path not found: {path}"
     if not path.is_dir():
-        return f"Это не директория: {path}"
+        return f"Not a directory: {path}"
 
     entries = sorted(path.iterdir(), key=lambda p: (not p.is_dir(), p.name.lower()))
-    lines = [f"Содержимое {path}:"]
+    lines = [f"Listing of {path}:"]
     shown = 0
     for item in entries:
         if not show_hidden and item.name.startswith("."):
             continue
         if shown >= max_entries:
-            lines.append(f"... и ещё {len(entries) - shown} элементов")
+            lines.append(f"... and {len(entries) - shown} more items")
             break
         if item.is_dir():
             lines.append(f"  [DIR]  {item.name}/")
@@ -107,7 +107,7 @@ def _list_dir(args: dict[str, Any], ctx: ToolContext) -> str:
             lines.append(f"  [FILE] {item.name} ({sz})")
         shown += 1
     if shown == 0:
-        lines.append("  (пусто)")
+        lines.append("  (empty)")
     return "\n".join(lines)
 
 
@@ -119,7 +119,7 @@ def _search_files(args: dict[str, Any], ctx: ToolContext) -> str:
 
     root = ctx.security.check_path(root_str, ctx.workspace)
     if not root.is_dir():
-        return f"Директория не найдена: {root}"
+        return f"Directory not found: {root}"
 
     rx = re.compile(text_query, re.IGNORECASE) if text_query else None
     results: list[str] = []
@@ -152,25 +152,25 @@ def _search_files(args: dict[str, Any], ctx: ToolContext) -> str:
             break
 
     if not results:
-        return f"Совпадений в {root} не найдено."
+        return f"No matches found in {root}."
     return "\n".join(results)
 
 
 def _file_info(args: dict[str, Any], ctx: ToolContext) -> str:
     path_str = str(args.get("path", "")).strip()
     if not path_str:
-        return "Ошибка: параметр `path` обязателен."
+        return "Error: `path` parameter is required."
     path = ctx.security.check_path(path_str, ctx.workspace)
     if not path.exists():
-        return f"Путь не найден: {path}"
+        return f"Path not found: {path}"
     st = path.stat()
     mtime = datetime.fromtimestamp(st.st_mtime, tz=timezone.utc).isoformat(timespec="seconds")
     kind = "directory" if path.is_dir() else "file"
     lines = [
-        f"Путь: {path}",
-        f"Тип: {kind}",
-        f"Размер: {_human_size(st.st_size)} ({st.st_size} B)",
-        f"Изменён (UTC): {mtime}",
+        f"Path: {path}",
+        f"Type: {kind}",
+        f"Size: {_human_size(st.st_size)} ({st.st_size} B)",
+        f"Modified (UTC): {mtime}",
     ]
     if path.is_file() and st.st_size <= 50 * 1024 * 1024:
         sha256 = hashlib.sha256()
@@ -189,24 +189,24 @@ async def _manage_file(args: dict[str, Any], ctx: ToolContext) -> str:
     src_str = str(args.get("source", "")).strip()
     dst_str = str(args.get("destination", "")).strip()
     if action not in ("copy", "move", "delete") or not src_str:
-        return "Ошибка: укажите `action` (`copy` | `move` | `delete`) и `source`."
+        return "Error: specify `action` (`copy` | `move` | `delete`) and `source`."
 
     src = ctx.security.check_path(src_str, ctx.workspace)
     if not src.exists():
-        return f"Исходный путь не найден: {src}"
+        return f"Source path not found: {src}"
 
     if action == "delete":
-        approved = await ctx.request_confirmation("delete", f"Удалить `{src}`")
+        approved = await ctx.request_confirmation("delete", f"Delete `{src}`")
         if not approved:
-            return f"Удаление `{src}` отклонено политикой безопасности или пользователем."
+            return f"Deletion of `{src}` was denied by security policy or user."
         if src.is_dir():
             shutil.rmtree(src)
         else:
             src.unlink()
-        return f"Удалено: {src}"
+        return f"Deleted: {src}"
 
     if not dst_str:
-        return f"Ошибка: для операции `{action}` требуется параметр `destination`."
+        return f"Error: `{action}` requires the `destination` parameter."
     dst = ctx.security.check_path(dst_str, ctx.workspace)
     dst.parent.mkdir(parents=True, exist_ok=True)
 
@@ -215,10 +215,10 @@ async def _manage_file(args: dict[str, Any], ctx: ToolContext) -> str:
             shutil.copytree(src, dst, dirs_exist_ok=True)
         else:
             shutil.copy2(src, dst)
-        return f"Скопировано: {src} -> {dst}"
+        return f"Copied: {src} -> {dst}"
 
     shutil.move(str(src), str(dst))
-    return f"Перемещено: {src} -> {dst}"
+    return f"Moved: {src} -> {dst}"
 
 
 def _archive_files(args: dict[str, Any], ctx: ToolContext) -> str:
@@ -226,7 +226,7 @@ def _archive_files(args: dict[str, Any], ctx: ToolContext) -> str:
     archive_str = str(args.get("archive_path", "")).strip()
     target_str = str(args.get("target_path", "")).strip()
     if action not in ("create", "extract") or not archive_str or not target_str:
-        return "Ошибка: укажите `action` (`create`|`extract`), `archive_path` и `target_path`."
+        return "Error: specify `action` (`create`|`extract`), `archive_path`, and `target_path`."
 
     archive_path = ctx.security.check_path(archive_str, ctx.workspace)
     target_path = ctx.security.check_path(target_str, ctx.workspace)
@@ -234,7 +234,7 @@ def _archive_files(args: dict[str, Any], ctx: ToolContext) -> str:
 
     if action == "create":
         if not target_path.exists():
-            return f"Источник не найден: {target_path}"
+            return f"Source path not found: {target_path}"
         archive_path.parent.mkdir(parents=True, exist_ok=True)
         if lower_name.endswith(".zip"):
             with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
@@ -244,15 +244,15 @@ def _archive_files(args: dict[str, Any], ctx: ToolContext) -> str:
                             zf.write(f, f.relative_to(target_path.parent))
                 else:
                     zf.write(target_path, target_path.name)
-            return f"Создан ZIP-архив: {archive_path}"
+            return f"Created ZIP archive: {archive_path}"
         if lower_name.endswith((".tar.gz", ".tgz")):
             with tarfile.open(archive_path, "w:gz") as tf:
                 tf.add(target_path, arcname=target_path.name)
-            return f"Создан TAR.GZ-архив: {archive_path}"
-        return "Поддерживаются форматы `.zip` и `.tar.gz` / `.tgz`."
+            return f"Created TAR.GZ archive: {archive_path}"
+        return "Supported formats: `.zip` and `.tar.gz` / `.tgz`."
 
     if not archive_path.is_file():
-        return f"Архив не найден: {archive_path}"
+        return f"Archive not found: {archive_path}"
     target_path.mkdir(parents=True, exist_ok=True)
     if lower_name.endswith(".zip"):
         with zipfile.ZipFile(archive_path, "r") as zf:
@@ -260,12 +260,12 @@ def _archive_files(args: dict[str, Any], ctx: ToolContext) -> str:
                 resolved_member = (target_path / member).resolve()
                 resolved_member.relative_to(target_path.resolve())
             zf.extractall(target_path)
-        return f"Распаковано в {target_path}"
+        return f"Extracted to {target_path}"
     if lower_name.endswith((".tar.gz", ".tgz", ".tar")):
         with tarfile.open(archive_path, "r:*") as tf:
             tf.extractall(target_path, filter="data")
-        return f"Распаковано в {target_path}"
-    return "Поддерживаются форматы `.zip`, `.tar.gz`, `.tgz`, `.tar`."
+        return f"Extracted to {target_path}"
+    return "Supported formats: `.zip`, `.tar.gz`, `.tgz`, `.tar`."
 
 
 def build_filesystem_tools() -> list[Tool]:
@@ -273,13 +273,13 @@ def build_filesystem_tools() -> list[Tool]:
         Tool(
             name="read_file",
             category="filesystem",
-            description="Прочитать текстовый файл с нумерацией строк (поддерживает диапазон start_line..end_line).",
+            description="Read a text file with line numbers (supports optional start_line..end_line range).",
             parameters={
                 "type": "object",
                 "properties": {
-                    "path": {"type": "string", "description": "Путь к файлу"},
-                    "start_line": {"type": "integer", "description": "Начальная строка (с 1)"},
-                    "end_line": {"type": "integer", "description": "Конечная строка (включительно)"},
+                    "path": {"type": "string", "description": "File path"},
+                    "start_line": {"type": "integer", "description": "Start line (1-based)"},
+                    "end_line": {"type": "integer", "description": "End line (inclusive)"},
                 },
                 "required": ["path"],
             },
@@ -288,13 +288,13 @@ def build_filesystem_tools() -> list[Tool]:
         Tool(
             name="write_file",
             category="filesystem",
-            description="Создать, перезаписать или дописать текстовый файл.",
+            description="Create, overwrite, or append to a text file.",
             parameters={
                 "type": "object",
                 "properties": {
-                    "path": {"type": "string", "description": "Путь к файлу"},
-                    "content": {"type": "string", "description": "Содержимое файла"},
-                    "append": {"type": "boolean", "description": "Дописать в конец вместо перезаписи"},
+                    "path": {"type": "string", "description": "File path"},
+                    "content": {"type": "string", "description": "File content"},
+                    "append": {"type": "boolean", "description": "Append instead of overwriting"},
                 },
                 "required": ["path", "content"],
             },
@@ -303,14 +303,14 @@ def build_filesystem_tools() -> list[Tool]:
         Tool(
             name="edit_file",
             category="filesystem",
-            description="Точечно заменить фрагмент текста `old_text` на `new_text` в файле.",
+            description="Replace an exact `old_text` snippet with `new_text` in a file.",
             parameters={
                 "type": "object",
                 "properties": {
-                    "path": {"type": "string", "description": "Путь к файлу"},
-                    "old_text": {"type": "string", "description": "Точный исходный фрагмент"},
-                    "new_text": {"type": "string", "description": "Новый фрагмент"},
-                    "replace_all": {"type": "boolean", "description": "Заменить все вхождения"},
+                    "path": {"type": "string", "description": "File path"},
+                    "old_text": {"type": "string", "description": "Exact target text"},
+                    "new_text": {"type": "string", "description": "Replacement text"},
+                    "replace_all": {"type": "boolean", "description": "Replace all occurrences"},
                 },
                 "required": ["path", "old_text", "new_text"],
             },
@@ -319,13 +319,13 @@ def build_filesystem_tools() -> list[Tool]:
         Tool(
             name="list_dir",
             category="filesystem",
-            description="Показать список файлов и папок в директории.",
+            description="List files and subdirectories in a directory.",
             parameters={
                 "type": "object",
                 "properties": {
-                    "path": {"type": "string", "description": "Директория (по умолчанию текущая)"},
-                    "show_hidden": {"type": "boolean", "description": "Показывать скрытые файлы"},
-                    "max_entries": {"type": "integer", "description": "Максимум элементов"},
+                    "path": {"type": "string", "description": "Directory path (defaults to workspace)"},
+                    "show_hidden": {"type": "boolean", "description": "Include dotfiles"},
+                    "max_entries": {"type": "integer", "description": "Maximum items to return"},
                 },
             },
             handler=_list_dir,
@@ -333,14 +333,14 @@ def build_filesystem_tools() -> list[Tool]:
         Tool(
             name="search_files",
             category="filesystem",
-            description="Найти файлы по шаблону имени (`glob`) и/или по регулярному выражению в содержимом (`text`).",
+            description="Search files by filename glob and/or regex pattern inside file contents.",
             parameters={
                 "type": "object",
                 "properties": {
-                    "path": {"type": "string", "description": "Корневая директория поиска"},
-                    "glob": {"type": "string", "description": "Шаблон имени, например *.py"},
-                    "text": {"type": "string", "description": "Регулярное выражение для поиска внутри файлов"},
-                    "max_results": {"type": "integer", "description": "Максимум результатов"},
+                    "path": {"type": "string", "description": "Root search directory"},
+                    "glob": {"type": "string", "description": "Filename pattern, e.g. *.py"},
+                    "text": {"type": "string", "description": "Regex pattern to match inside files"},
+                    "max_results": {"type": "integer", "description": "Maximum matches"},
                 },
             },
             handler=_search_files,
@@ -348,11 +348,11 @@ def build_filesystem_tools() -> list[Tool]:
         Tool(
             name="file_info",
             category="filesystem",
-            description="Получить метаданные файла или директории: размер, дату изменения, SHA256 и MD5.",
+            description="Get file or directory metadata: size, modification time, SHA256, and MD5.",
             parameters={
                 "type": "object",
                 "properties": {
-                    "path": {"type": "string", "description": "Путь к файлу или папке"},
+                    "path": {"type": "string", "description": "File or directory path"},
                 },
                 "required": ["path"],
             },
@@ -361,13 +361,13 @@ def build_filesystem_tools() -> list[Tool]:
         Tool(
             name="manage_file",
             category="filesystem",
-            description="Копировать (`copy`), переместить (`move`) или удалить (`delete`) файл/папку.",
+            description="Copy (`copy`), move (`move`), or delete (`delete`) a file or directory.",
             parameters={
                 "type": "object",
                 "properties": {
                     "action": {"type": "string", "enum": ["copy", "move", "delete"]},
-                    "source": {"type": "string", "description": "Исходный путь"},
-                    "destination": {"type": "string", "description": "Целевой путь (для copy/move)"},
+                    "source": {"type": "string", "description": "Source path"},
+                    "destination": {"type": "string", "description": "Destination path (for copy/move)"},
                 },
                 "required": ["action", "source"],
             },
@@ -376,13 +376,13 @@ def build_filesystem_tools() -> list[Tool]:
         Tool(
             name="archive_files",
             category="filesystem",
-            description="Создать (`create`) или распаковать (`extract`) архив ZIP / TAR.GZ.",
+            description="Create (`create`) or extract (`extract`) a ZIP or TAR.GZ archive.",
             parameters={
                 "type": "object",
                 "properties": {
                     "action": {"type": "string", "enum": ["create", "extract"]},
-                    "archive_path": {"type": "string", "description": "Путь к архиву (.zip / .tar.gz)"},
-                    "target_path": {"type": "string", "description": "Исходный файл/папка (create) или папка назначения (extract)"},
+                    "archive_path": {"type": "string", "description": "Archive path (.zip / .tar.gz)"},
+                    "target_path": {"type": "string", "description": "Source path (create) or destination dir (extract)"},
                 },
                 "required": ["action", "archive_path", "target_path"],
             },

@@ -27,7 +27,7 @@ class ToolsTests(unittest.IsolatedAsyncioTestCase):
             ctx = ToolContext(cfg, SecurityPolicy(cfg.security), root, confirm_callback=approve)
 
             out = await registry.execute("write_file", {"path": "hello.txt", "content": "line1\nline2\n"}, ctx)
-            self.assertIn("Записано", out)
+            self.assertIn("Wrote", out)
 
             out = await registry.execute("read_file", {"path": "hello.txt"}, ctx)
             self.assertIn("1: line1", out)
@@ -36,7 +36,7 @@ class ToolsTests(unittest.IsolatedAsyncioTestCase):
             out = await registry.execute(
                 "edit_file", {"path": "hello.txt", "old_text": "line2", "new_text": "updated"}, ctx
             )
-            self.assertIn("замен — 1", out)
+            self.assertIn("1 replacement(s)", out)
 
             out = await registry.execute("search_files", {"path": ".", "text": "updated"}, ctx)
             self.assertIn("hello.txt:2: updated", out)
@@ -49,7 +49,7 @@ class ToolsTests(unittest.IsolatedAsyncioTestCase):
                 {"action": "create", "archive_path": "pack.zip", "target_path": "hello.txt"},
                 ctx,
             )
-            self.assertIn("ZIP-архив", out)
+            self.assertIn("ZIP archive", out)
 
             out = await registry.execute(
                 "archive_files",
@@ -59,7 +59,7 @@ class ToolsTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue((root / "unpacked" / "hello.txt").is_file())
 
             out = await registry.execute("manage_file", {"action": "delete", "source": "hello.txt"}, ctx)
-            self.assertIn("Удалено", out)
+            self.assertIn("Deleted", out)
             self.assertFalse((root / "hello.txt").exists())
 
     async def test_shell_tool_and_system_info(self) -> None:
@@ -73,11 +73,11 @@ class ToolsTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("hello_agent", ok)
 
             blocked = await registry.execute("run_shell", {"command": "rm -rf /"}, ctx)
-            self.assertIn("Заблокировано", blocked)
+            self.assertIn("Blocked", blocked)
 
             info = await registry.execute("system_info", {}, ctx)
-            self.assertIn("Платформа:", info)
-            self.assertIn("Диск", info)
+            self.assertIn("Platform:", info)
+            self.assertIn("Disk", info)
 
     async def test_termux_api_graceful_fallback_when_missing(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

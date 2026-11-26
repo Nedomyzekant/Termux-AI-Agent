@@ -41,7 +41,7 @@ class GeminiProvider(BaseProvider):
         max_tokens: int = 2048,
     ) -> LLMResponse:
         if not self.api_key:
-            raise ProviderError("Провайдер `gemini`: не указан GEMINI_API_KEY.")
+            raise ProviderError("Provider `gemini`: GEMINI_API_KEY is not configured.")
 
         system_parts: list[str] = []
         contents: list[dict[str, Any]] = []
@@ -107,15 +107,15 @@ class GeminiProvider(BaseProvider):
                 json=payload,
             )
         except httpx.HTTPError as exc:
-            raise ProviderError(f"Сетевая ошибка Gemini: {exc}") from exc
+            raise ProviderError(f"Gemini network error: {exc}") from exc
 
         if resp.status_code >= 400:
-            raise ProviderError(f"Ошибка Gemini API (HTTP {resp.status_code}): {resp.text[:400]}")
+            raise ProviderError(f"Gemini API error (HTTP {resp.status_code}): {resp.text[:400]}")
 
         data = resp.json()
         candidates = data.get("candidates") or []
         if not candidates:
-            raise ProviderError(f"Пустой ответ от Gemini: {data}")
+            raise ProviderError(f"Empty response from Gemini: {data}")
 
         cand = candidates[0]
         parts = (cand.get("content") or {}).get("parts") or []

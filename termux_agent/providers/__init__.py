@@ -32,7 +32,7 @@ def create_provider(config: AgentConfig, provider_name: str | None = None) -> Ba
             api_key=settings.api_key,
             base_url=settings.base_url or "https://generativelanguage.googleapis.com/v1beta",
         )
-    raise ProviderError(f"Неподдерживаемый провайдер: {name}")
+    raise ProviderError(f"Unsupported provider: {name}")
 
 
 __all__ = [
