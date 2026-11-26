@@ -2,11 +2,15 @@
 
 Autonomous AI agent for **Termux (Android)** featuring iterative tool calling, multi-provider LLM support, **Termux:API**, **Shizuku (`rish`)**, an interactive CLI, and an HTML-formatted Telegram bot with live tool execution progress.
 
+[![Status: Raw Beta](https://img.shields.io/badge/Status-Raw%20Beta-EF4444?style=flat-square)](https://github.com/Nedomyzekant/Termux-AI-Agent)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square)](https://python.org)
 [![Termux](https://img.shields.io/badge/Termux-Android-111111?style=flat-square)](https://termux.dev)
 [![OpenRouter](https://img.shields.io/badge/OpenRouter-200%2B%20Models-6366F1?style=flat-square)](https://openrouter.ai)
 [![Shizuku](https://img.shields.io/badge/Shizuku-rish%20supported-2563EB?style=flat-square)](https://shizuku.rikka.app)
 [![License: MIT](https://img.shields.io/badge/License-MIT-22C55E?style=flat-square)](LICENSE)
+
+> [!WARNING]
+> **Early / Raw Beta:** This project is under active early development. APIs, configuration formats, CLI flags, and Telegram bot behavior may change without notice, and some edge cases on different Android/Termux setups are not yet battle-tested. Use `SECURITY_MODE=confirm` or `safe` when testing.
 
 ---
 
